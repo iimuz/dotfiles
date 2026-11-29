@@ -95,6 +95,60 @@ function add_claude_mcp() {
   claude mcp add-json --scope user "$name" "$json"
 }
 
+# rerank を使う検索は既定の 60 秒を超えるので、timeout を延ばす。
+CODEX_QMD_MCP_TOML=$'url = "http://localhost:8181/mcp"\ntool_timeout_sec = 180'
+
+# Register an MCP server in ~/.codex/config.toml unless Codex already knows it.
+# Usage: add_codex_mcp <name> <toml_body>
+# `codex mcp add` cannot pass tool_timeout_sec and overwrites an already registered name,
+# so the block is appended to the end of the file instead. Registration is detected by the
+# exit code of `codex mcp get`. CODEX_HOME is pinned because the file written is always
+# $HOME/.codex/config.toml. When nothing can be appended safely, the reason goes to stderr
+# and the function still returns 0 so that setup under `set -e` continues.
+function add_codex_mcp() {
+  local -r name="$1"
+  local -r body="$2"
+  local -r cfg="$HOME/.codex/config.toml"
+  local -r heading="[mcp_servers.${name}]"
+  local tmp
+
+  if CODEX_HOME="$HOME/.codex" codex mcp get "$name" >/dev/null 2>&1; then
+    echo "already exist codex mcp: $name"
+    return 0
+  fi
+
+  if ! CODEX_HOME="$HOME/.codex" codex mcp list >/dev/null 2>&1; then
+    echo "codex config cannot be loaded; add $heading to $cfg by hand" >&2
+    return 0
+  fi
+
+  if [ -L "$cfg" ] && [ ! -e "$cfg" ]; then
+    echo "$cfg is a dangling symlink; add $heading by hand" >&2
+    return 0
+  fi
+
+  # Appending a table after an inline `mcp_servers = {...}` would redefine the key.
+  if [ -e "$cfg" ] && grep -qE '^[[:space:]]*mcp_servers[[:space:]]*=' "$cfg"; then
+    echo "$cfg has an inline mcp_servers table; add $heading by hand" >&2
+    return 0
+  fi
+
+  # A symlink from an older setup points into the dotfiles template; appending through it
+  # would modify the managed file.
+  if [ -L "$cfg" ]; then
+    tmp=$(mktemp "$HOME/.codex/config.toml.XXXXXX")
+    cp "$cfg" "$tmp"
+    mv -f "$tmp" "$cfg"
+  fi
+
+  mkdir -p "$HOME/.codex"
+  echo "add codex mcp: $name"
+  if [ -s "$cfg" ] && [ -n "$(tail -c 1 "$cfg")" ]; then
+    printf '\n' >>"$cfg"
+  fi
+  printf '\n%s\n%s\n' "$heading" "$body" >>"$cfg"
+}
+
 # 1 つの張り先ディレクトリを、一覧の skill だけを skill 単位の symlink で張った状態にする。
 # Usage: sync_skill_links <checkout_dir> <src_dir> <dst_dir> [<name>...]
 # 片づけで消すのは checkout の中を指す symlink だけで、Orca や playwright-cli など
