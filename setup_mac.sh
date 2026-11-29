@@ -70,6 +70,7 @@ fi
 if type codex >/dev/null 2>&1; then
   create_symlink "$SCRIPT_DIR/.config/agents/AGENTS.md" "$HOME/.codex/AGENTS.md"
   create_copy "$SCRIPT_DIR/.config/codex/config.toml" "$HOME/.codex/config.toml"
+  add_codex_mcp qmd "$CODEX_QMD_MCP_TOML"
   # symlink の .rules は Codex が読まないので写す
   create_copy "$SCRIPT_DIR/.config/codex/rules/dotfiles.rules" "$HOME/.codex/rules/dotfiles.rules"
 fi

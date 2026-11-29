@@ -167,6 +167,13 @@ def test_codex_template_has_no_deny_and_no_model() -> None:
     assert "deny" not in _leaf_values(config.get("permissions", {}))
 
 
+@pytest.mark.skipif(tomllib is None, reason="No TOML parser available (need tomllib or tomli)")
+def test_codex_template_has_no_qmd_mcp_server() -> None:
+    """The qmd MCP server is registered by setup's add_codex_mcp, the single source of truth."""
+    config = tomllib.loads((_REPO_ROOT / ".config/codex/config.toml").read_text())
+    assert "qmd" not in config.get("mcp_servers", {})
+
+
 # ---------------------------------------------------------------------------
 # 3. JSON files parse
 # ---------------------------------------------------------------------------
