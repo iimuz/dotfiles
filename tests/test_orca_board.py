@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
+import pytest
 from config.agents.hooks.orca_board import (
+    PROMPT_TEMPLATE,
     Excerpt,
+    build_prompt,
     codex_requests,
     codex_title,
+    compose_comment,
     extract_claude,
     extract_codex,
     normalize,
@@ -202,3 +207,77 @@ def test_codex_title_last_matching_line(tmp_path):
 
 def test_normalize_collapses_controls():
     assert normalize("  a\nb\t\tc\x07d\u2028e  ") == "a b c d e"
+
+
+# --- Task 2 ---------------------------------------------------------------- #
+
+NOW = datetime(2026, 11, 27, 14, 5)
+
+
+class TestBuildPrompt:
+    def test_fills_sections_and_numbers_items(self):
+        p = build_prompt(
+            "11/26 10:00 済: 設計 / 待ち: 確認", Excerpt(("依頼1", "依頼2"), ("返答1",), "題")
+        )
+        assert "前のコメント: 11/26 10:00 済: 設計 / 待ち: 確認" in p
+        assert "会話の題: 題" in p
+        assert "1. 依頼1\n2. 依頼2" in p
+        assert "1. 返答1" in p
+
+    def test_empty_values_become_nashi(self):
+        p = build_prompt("", Excerpt(("依頼",), (), ""))
+        assert "前のコメント: (なし)" in p
+        assert "会話の題: (なし)" in p
+        assert "長いものは末尾だけ):\n(なし)" in p
+
+    def test_prev_comment_normalized_and_clipped(self):
+        p = build_prompt("行1\n行2" + "x" * 300, Excerpt(("依頼",), (), ""))
+        line = next(x for x in p.splitlines() if x.startswith("前のコメント: "))
+        assert line == "前のコメント: " + ("行1 行2" + "x" * 300)[:200]
+
+    def test_in_review_waiting_rule_does_not_ask_for_continue(self):
+        rule = next(x for x in PROMPT_TEMPLATE.splitlines() if x.startswith("- in-review なら"))
+        assert "続ける指示を待つとは書かない" in rule
+
+
+class TestComposeComment:
+    def test_formats_line(self):
+        result = {"column": "in-review", "done": "設計書を作成", "waiting": "設計書の確認"}
+        assert compose_comment(result, NOW) == (
+            "in-review",
+            "11/27 14:05 済: 設計書を作成 / 待ち: 設計書の確認",
+        )
+
+    def test_completed_forces_nashi(self):
+        result = {"column": "completed", "done": "マージ済み", "waiting": "最終確認"}
+        assert compose_comment(result, NOW)[1].endswith("待ち: なし")
+
+    def test_clips_each_field_to_40(self):
+        _, line = compose_comment(
+            {"column": "in-progress", "done": "あ" * 50, "waiting": "い" * 50}, NOW
+        )
+        assert f"済: {'あ' * 40} / 待ち: {'い' * 40}" in line
+
+    def test_newlines_become_single_line(self):
+        _, line = compose_comment(
+            {"column": "in-progress", "done": "a\nb", "waiting": "c\r\n\td"}, NOW
+        )
+        assert "\n" not in line
+        assert "\r" not in line
+        assert line.endswith("済: a b / 待ち: c d")
+
+    @pytest.mark.parametrize(
+        "result",
+        [
+            None,
+            "text",
+            {"column": "todo", "done": "a", "waiting": "b"},
+            {"column": "in-review", "done": " \n ", "waiting": "b"},
+            {"column": "in-review", "done": "a", "waiting": "\t"},
+            {"column": "completed", "done": "a", "waiting": " \n "},
+            {"column": "completed", "done": "", "waiting": "なし"},
+            {"column": "in-review", "done": 1, "waiting": "b"},
+        ],
+    )
+    def test_invalid_returns_none(self, result):
+        assert compose_comment(result, NOW) is None
