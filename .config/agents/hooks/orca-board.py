@@ -3,10 +3,18 @@
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
+import hashlib
 import json
+import os
 import re
+import subprocess
+import sys
+import time
 import unicodedata
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -302,3 +310,186 @@ def compose_comment(result: object, now: datetime) -> tuple[str, str] | None:
     if column == "completed":
         waiting = "なし"
     return column, f"{now:%m/%d %H:%M} 済: {done} / 待ち: {waiting}"
+
+
+# --- hook の入口 ------------------------------------------------------------ #
+
+
+def state_dir(env: Mapping[str, str]) -> Path:
+    base = env.get("XDG_STATE_HOME") or str(
+        Path(env.get("HOME") or Path.home()) / ".local" / "state"
+    )
+    return Path(base) / "orca-board"
+
+
+def worktree_key(worktree_id: str) -> str:
+    # id は `<repo-id>::<path>` のように : と / を含むので、ファイル名にはハッシュを使う
+    return hashlib.sha256(worktree_id.encode("utf-8")).hexdigest()[:16]
+
+
+def trace(state: Path, stage: str, words: str) -> None:
+    """確かめ用の `trace` が置かれているときだけ、決まった語を 1 行足す。会話の中身は渡さない。"""
+    try:
+        if not (state / "trace").exists():
+            return
+        stamp = f"{datetime.now():%Y-%m-%dT%H:%M:%S.%f}"[:23]
+        with open(state / "trace.log", "a", encoding="utf-8") as f:
+            f.write(f"{stamp} {stage} {words}\n")
+    except OSError:
+        pass
+
+
+def _first_codex_request(path: str) -> str | None:
+    """最初の人の依頼を返す。記録の全体を読まないよう、見つかったところで止める。"""
+    try:
+        with open(path, "rb") as f:
+            for line in f:
+                row = _parse_line(line)
+                if row is None:
+                    continue
+                for text in codex_requests([row]):
+                    return text
+    except OSError:
+        return None
+    return None
+
+
+def target_agent(payload: dict, env: Mapping[str, str]) -> tuple[str | None, str]:
+    if not env.get("ORCA_WORKTREE_ID"):
+        return None, "no-worktree-id"
+    path = payload.get("transcript_path")
+    if not isinstance(path, str) or not path:
+        return None, "no-transcript-path"
+    if not os.path.isfile(path):
+        return None, "transcript-missing"
+    first = read_first_record(path) or {}
+    if first.get("type") != "session_meta":
+        # Claude のタブから起こした Codex が CLAUDE_CODE_ENTRYPOINT を
+        # 引き継ぐことがあるので、記録の先頭行で見分ける
+        if env.get("CLAUDE_CODE_ENTRYPOINT") != "cli":
+            return None, "claude-entrypoint"
+        if payload.get("background_tasks"):
+            return None, "claude-background-tasks"
+        return "claude", "target"
+    meta = first.get("payload")
+    meta = meta if isinstance(meta, dict) else {}
+    if meta.get("originator") != "codex-tui":
+        return None, "codex-originator"
+    if meta.get("source") not in ("cli", "vscode"):
+        return None, "codex-source"
+    if meta.get("history_mode") != "paginated":
+        return None, "codex-history-mode"
+    if meta.get("model_provider") != "openai":
+        return None, "codex-provider"
+    request = _first_codex_request(path)
+    if request is not None and request.lstrip().startswith(WORKER_PREFIX):
+        return None, "codex-worker"
+    return "codex", "target"
+
+
+def _mark_path(state: Path, worktree_id: str, suffix: str) -> Path:
+    return state / f"{worktree_key(worktree_id)}{suffix}"
+
+
+def _read_mark(path: Path) -> tuple[int, str] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return int(data["ns"]), str(data["session_id"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def claim_mark(state: Path, worktree_id: str, order: tuple[int, str]) -> bool:
+    state.mkdir(parents=True, exist_ok=True)
+    mark = _mark_path(state, worktree_id, ".mark")
+    with open(_mark_path(state, worktree_id, ".mark.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        current = _read_mark(mark)
+        if current is not None and current >= order:
+            return False
+        tmp = mark.with_name(mark.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"ns": order[0], "session_id": order[1]}), encoding="utf-8")
+        os.replace(tmp, mark)
+        return True
+
+
+def mark_is(state: Path, worktree_id: str, order: tuple[int, str]) -> bool:
+    with open(_mark_path(state, worktree_id, ".mark.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _read_mark(_mark_path(state, worktree_id, ".mark")) == order
+
+
+def spawn_worker(state: Path, job: Job) -> None:
+    jobs = state / "jobs"
+    jobs.mkdir(parents=True, exist_ok=True)
+    job_path = jobs / f"{job.order_ns}-{os.getpid()}.json"
+    job_path.write_text(json.dumps(asdict(job)), encoding="utf-8")
+    try:
+        subprocess.Popen(
+            [sys.executable, os.path.realpath(__file__), "--worker", str(job_path)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        with contextlib.suppress(OSError):
+            job_path.unlink()
+
+
+def _str_or_empty(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
+    ns = time.time_ns()
+    state = state_dir(env)
+    try:
+        payload = json.loads(stdin_text)
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        trace(state, "hook", "decision=bad-input")
+        return
+    session_id = _str_or_empty(payload.get("session_id"))
+    order = (ns, session_id)
+    agent, reason = target_agent(payload, env)
+    if agent:
+        name = agent
+    elif reason.startswith(("claude-", "codex-")):
+        name = reason.split("-", 1)[0]
+    else:
+        name = "unknown"
+    path = payload.get("transcript_path")
+    has_transcript = "yes" if isinstance(path, str) and path and os.path.isfile(path) else "no"
+    trace(state, "hook", f"agent={name} transcript={has_transcript} decision={reason}")
+    if agent is None:
+        return
+    worktree_id = env["ORCA_WORKTREE_ID"]
+    length = os.path.getsize(path)
+    if not claim_mark(state, worktree_id, order):
+        trace(state, "hook", "decision=mark-lost")
+        return
+    job = Job(
+        agent=agent,
+        worktree_id=worktree_id,
+        transcript_path=path,
+        length=length,
+        order_ns=ns,
+        session_id=session_id,
+        turn_id=_str_or_empty(payload.get("turn_id")),
+        last_assistant_message=_str_or_empty(payload.get("last_assistant_message")),
+    )
+    spawn_worker(state, job)
+    trace(state, "hook", "decision=spawned")
+
+
+def main(argv: list[str]) -> int:
+    # hook の入口は標準出力に何も書かず、例外も外へ出さず 0 で返す
+    with contextlib.suppress(Exception):
+        run_hook(sys.stdin.read(), os.environ)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

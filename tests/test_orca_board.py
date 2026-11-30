@@ -3,22 +3,31 @@
 from __future__ import annotations
 
 import json
+import re
+import sys
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 from config.agents.hooks.orca_board import (
     PROMPT_TEMPLATE,
+    WORKER_PREFIX,
     Excerpt,
     build_prompt,
+    claim_mark,
     codex_requests,
     codex_title,
     compose_comment,
     extract_claude,
     extract_codex,
+    mark_is,
     normalize,
     read_records,
+    run_hook,
+    target_agent,
 )
+
+ob = sys.modules["config.agents.hooks.orca_board"]
 
 # --- record builders (synthetic) ------------------------------------------ #
 
@@ -281,3 +290,217 @@ class TestComposeComment:
     )
     def test_invalid_returns_none(self, result):
         assert compose_comment(result, NOW) is None
+
+
+# --- Task 3 ---------------------------------------------------------------- #
+
+
+@pytest.fixture
+def env(tmp_path):
+    return {
+        "HOME": str(tmp_path),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+        "ORCA_WORKTREE_ID": "repo-1::/work/wt-a",
+        "CLAUDE_CODE_ENTRYPOINT": "cli",
+    }
+
+
+@pytest.fixture
+def state(env):
+    d = Path(env["XDG_STATE_HOME"]) / "orca-board"
+    d.mkdir(parents=True)
+    return d
+
+
+@pytest.fixture
+def claude_transcript(tmp_path):
+    return write_jsonl(tmp_path / "claude.jsonl", [human("依頼"), assistant_text("返答")])
+
+
+@pytest.fixture
+def write_codex(tmp_path):
+    def _write(meta=None, requests=("依頼",)):
+        records = [session_meta(**(meta or {}))]
+        records += [user_item("t1", r) for r in requests]
+        return write_jsonl(tmp_path / "codex.jsonl", records)
+
+    return _write
+
+
+@pytest.fixture
+def spawned(monkeypatch):
+    jobs = []
+    monkeypatch.setattr(ob, "spawn_worker", lambda _state, job: jobs.append(job))
+    return jobs
+
+
+def stop_input(path, **kw):
+    return json.dumps({"session_id": "s1", "transcript_path": str(path), **kw})
+
+
+class TestTargetAgent:
+    def test_claude_cli_is_target(self, env, claude_transcript):
+        assert target_agent({"transcript_path": str(claude_transcript)}, env) == (
+            "claude",
+            "target",
+        )
+
+    @pytest.mark.parametrize("entry", ["sdk-cli", "orca", "claude-desktop", ""])
+    def test_claude_non_cli_is_not_target(self, env, claude_transcript, entry):
+        env["CLAUDE_CODE_ENTRYPOINT"] = entry
+        assert target_agent({"transcript_path": str(claude_transcript)}, env) == (
+            None,
+            "claude-entrypoint",
+        )
+
+    def test_claude_background_tasks_block(self, env, claude_transcript):
+        payload = {"transcript_path": str(claude_transcript), "background_tasks": [{"id": "x"}]}
+        assert target_agent(payload, env) == (None, "claude-background-tasks")
+        payload["background_tasks"] = []
+        assert target_agent(payload, env) == ("claude", "target")
+
+    def test_missing_worktree_id(self, env, claude_transcript):
+        del env["ORCA_WORKTREE_ID"]
+        assert target_agent({"transcript_path": str(claude_transcript)}, env) == (
+            None,
+            "no-worktree-id",
+        )
+
+    def test_missing_or_empty_transcript(self, env, tmp_path):
+        assert target_agent({"transcript_path": ""}, env) == (None, "no-transcript-path")
+        assert target_agent({}, env) == (None, "no-transcript-path")
+        assert target_agent({"transcript_path": str(tmp_path / "nope")}, env) == (
+            None,
+            "transcript-missing",
+        )
+
+    def test_codex_tui_cli_and_vscode(self, env, write_codex):
+        for source in ("cli", "vscode"):
+            p = write_codex({"source": source})
+            assert target_agent({"transcript_path": str(p)}, env) == ("codex", "target")
+
+    @pytest.mark.parametrize(
+        ("meta", "reason"),
+        [
+            ({"originator": "codex_exec", "source": "exec"}, "codex-originator"),
+            ({"source": {"subagent": "review"}}, "codex-source"),
+            ({"originator": "orca_desktop"}, "codex-originator"),
+            ({"history_mode": "legacy"}, "codex-history-mode"),
+            ({"model_provider": "azure"}, "codex-provider"),
+        ],
+    )
+    def test_codex_non_target(self, env, write_codex, meta, reason):
+        p = write_codex(meta)
+        assert target_agent({"transcript_path": str(p)}, env) == (None, reason)
+
+    def test_codex_orca_worker_is_not_target(self, env, write_codex):
+        p = write_codex(requests=("You have 1 orchestration message", WORKER_PREFIX + " Task ..."))
+        assert target_agent({"transcript_path": str(p)}, env) == (None, "codex-worker")
+
+    def test_codex_ignores_claude_entrypoint(self, env, write_codex):
+        env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+        assert target_agent({"transcript_path": str(write_codex())}, env) == ("codex", "target")
+
+
+class TestMark:
+    def test_newer_replaces_older(self, tmp_path):
+        assert claim_mark(tmp_path, "w", (1, "a"))
+        assert claim_mark(tmp_path, "w", (2, "a"))
+        assert mark_is(tmp_path, "w", (2, "a"))
+
+    def test_older_does_not_replace_newer(self, tmp_path):
+        assert claim_mark(tmp_path, "w", (5, "a"))
+        assert not claim_mark(tmp_path, "w", (4, "z"))
+        assert mark_is(tmp_path, "w", (5, "a"))
+
+    def test_same_ns_breaks_tie_by_session_id(self, tmp_path):
+        assert claim_mark(tmp_path, "w", (5, "a"))
+        assert claim_mark(tmp_path, "w", (5, "b"))
+        assert not claim_mark(tmp_path, "w", (5, "a"))
+
+    def test_worktrees_are_independent(self, tmp_path):
+        assert claim_mark(tmp_path, "w1", (5, "a"))
+        assert claim_mark(tmp_path, "w2", (1, "a"))
+
+    def test_broken_mark_is_replaced(self, tmp_path):
+        claim_mark(tmp_path, "w", (5, "a"))
+        (tmp_path / f"{ob.worktree_key('w')}.mark").write_text("{broken")
+        assert claim_mark(tmp_path, "w", (1, "a"))
+
+
+def test_state_files_are_safe_for_path_like_ids(tmp_path):
+    claim_mark(tmp_path, "repo::/a/b", (1, "s"))
+    claim_mark(tmp_path, "repo::/a/c", (1, "s"))
+    files = sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".mark")
+    assert len(files) == 2
+    assert all("/" not in f and ":" not in f for f in files)
+
+
+class TestRunHook:
+    def test_spawns_job_with_snapshot_length(self, env, state, claude_transcript, spawned):
+        run_hook(stop_input(claude_transcript, last_assistant_message="L"), env)
+        assert len(spawned) == 1
+        job = spawned[0]
+        assert job.length == claude_transcript.stat().st_size
+        assert job.agent == "claude"
+        assert job.worktree_id == env["ORCA_WORKTREE_ID"]
+        assert job.last_assistant_message == "L"
+        assert job.turn_id == ""
+
+    def test_non_target_writes_no_mark(self, env, state, claude_transcript, spawned):
+        env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+        run_hook(stop_input(claude_transcript), env)
+        assert spawned == []
+        assert not list(state.glob("*.mark"))
+
+    def test_lost_mark_does_not_spawn(self, env, state, claude_transcript, spawned):
+        claim_mark(state, env["ORCA_WORKTREE_ID"], (10**30, "z"))
+        run_hook(stop_input(claude_transcript), env)
+        assert spawned == []
+
+    def test_invalid_stdin_is_ignored(self, env, state, spawned):
+        run_hook("not json", env)
+        run_hook("[1]", env)
+        assert spawned == []
+
+
+class TestTrace:
+    def test_no_trace_file_writes_nothing(self, env, state, claude_transcript, spawned):
+        run_hook(stop_input(claude_transcript), env)
+        assert not (state / "trace.log").exists()
+
+    def test_trace_records_decision_without_content(self, env, state, tmp_path, spawned):
+        (state / "trace").touch()
+        p = write_jsonl(
+            tmp_path / "SECRET-PATH.jsonl",
+            [
+                session_meta(originator="codex_exec", source="exec"),
+                user_item("t1", "SECRET-REQUEST"),
+            ],
+        )
+        run_hook(
+            stop_input(p, session_id="SECRET-SESSION", last_assistant_message="SECRET-REPLY"), env
+        )
+        log = (state / "trace.log").read_text()
+        assert re.fullmatch(
+            r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3} hook "
+            r"agent=codex transcript=yes decision=codex-originator\n",
+            log,
+        )
+        assert "SECRET" not in log
+        assert str(tmp_path) not in log
+
+    def test_trace_records_spawn(self, env, state, claude_transcript, spawned):
+        (state / "trace").touch()
+        run_hook(stop_input(claude_transcript), env)
+        assert (state / "trace.log").read_text().splitlines()[-1].endswith(" hook decision=spawned")
+
+
+def test_main_prints_nothing_and_returns_zero(monkeypatch, capsys):
+    def boom(*_a, **_k):
+        raise RuntimeError
+
+    monkeypatch.setattr(ob, "run_hook", boom)
+    monkeypatch.setattr("sys.stdin", __import__("io").StringIO("{}"))
+    assert ob.main([]) == 0
+    assert capsys.readouterr().out == ""
