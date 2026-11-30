@@ -257,6 +257,10 @@ class TestBuildPrompt:
         rule = next(x for x in PROMPT_TEMPLATE.splitlines() if x.startswith("- in-review なら"))
         assert "続ける指示を待つとは書かない" in rule
 
+    def test_in_review_yields_to_a_separate_question(self):
+        rule = next(x for x in PROMPT_TEMPLATE.splitlines() if x.startswith("- in-review:"))
+        assert "別の質問をしていて、人の次の手番がその返事であるときは、こちらに当たらない" in rule
+
 
 class TestComposeComment:
     def test_formats_line(self):
