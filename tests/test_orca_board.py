@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
+import time
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
@@ -18,12 +22,14 @@ from config.agents.hooks.orca_board import (
     codex_requests,
     codex_title,
     compose_comment,
+    debug_delay,
     extract_claude,
     extract_codex,
     mark_is,
     normalize,
     read_records,
     run_hook,
+    run_worker,
     target_agent,
 )
 
@@ -504,3 +510,277 @@ def test_main_prints_nothing_and_returns_zero(monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO("{}"))
     assert ob.main([]) == 0
     assert capsys.readouterr().out == ""
+
+
+# --- Task 4 ---------------------------------------------------------------- #
+
+SCRIPT = Path(__file__).resolve().parent.parent / ".config" / "agents" / "hooks" / "orca-board.py"
+SEP = "\x1f"
+DEFAULT_MODEL_OUT = {"column": "in-review", "done": "SECRET設計書を作成", "waiting": "設計書の確認"}
+
+ORCA_SH = """#!/bin/bash
+printf '%s\\037' "${0##*/}" "$@" >> "$FAKE_DIR/calls.log"
+echo >> "$FAKE_DIR/calls.log"
+if [ "$1 $2" = "worktree show" ]; then
+  [ -f "$FAKE_DIR/orca.show.sleep" ] && /bin/sleep "$(/bin/cat "$FAKE_DIR/orca.show.sleep")"
+  [ -f "$FAKE_DIR/orca.show.fail" ] && exit 1
+  echo '{"result": {"worktree": {"comment": "前の行"}}}'
+fi
+exit 0
+"""
+CLAUDE_SH = """#!/bin/bash
+/bin/cat > "$FAKE_DIR/prompt.txt"
+[ -f "$FAKE_DIR/claude.sleep" ] && /bin/sleep "$(/bin/cat "$FAKE_DIR/claude.sleep")"
+[ -f "$FAKE_DIR/claude.fail" ] && exit 1
+/bin/cat "$FAKE_DIR/claude.out"
+"""
+CODEX_SH = """#!/bin/bash
+/bin/cat > "$FAKE_DIR/prompt.txt"
+printf '%s\\n' "$@" > "$FAKE_DIR/codex-args.log"
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-o" ]; then out="$2"; fi
+  shift
+done
+/bin/cat "$FAKE_DIR/codex.out" > "$out"
+"""
+
+
+def _make_bin(tmp_path, monkeypatch, orca_names=("orca",)):
+    fake = tmp_path / "fake"
+    bin_dir = fake / "bin"
+    bin_dir.mkdir(parents=True)
+    for name, body in [
+        *[(n, ORCA_SH) for n in orca_names],
+        ("claude", CLAUDE_SH),
+        ("codex", CODEX_SH),
+    ]:
+        (bin_dir / name).write_text(body)
+        (bin_dir / name).chmod(0o755)
+    (fake / "claude.out").write_text(
+        json.dumps({"is_error": False, "structured_output": DEFAULT_MODEL_OUT})
+    )
+    (fake / "codex.out").write_text(json.dumps(DEFAULT_MODEL_OUT) + "\n")
+    monkeypatch.setenv("FAKE_DIR", str(fake))
+    monkeypatch.setenv("PATH", str(bin_dir))
+    return fake
+
+
+@pytest.fixture
+def fake_bin(tmp_path, monkeypatch):
+    return _make_bin(tmp_path, monkeypatch)
+
+
+@pytest.fixture
+def fake_bin_orca_ide_only(tmp_path, monkeypatch):
+    return _make_bin(tmp_path, monkeypatch, ("orca-ide",))
+
+
+@pytest.fixture
+def fake_bin_without_orca(tmp_path, monkeypatch):
+    return _make_bin(tmp_path, monkeypatch, ())
+
+
+def read_calls(fake):
+    lines = (fake / "calls.log").read_text().splitlines() if (fake / "calls.log").exists() else []
+    return [line.rstrip(SEP).split(SEP)[1:] for line in lines]
+
+
+def cli_names_logged(fake):
+    return {line.split(SEP)[0] for line in (fake / "calls.log").read_text().splitlines()}
+
+
+def make_job(tmp_path, env, state, agent, transcript, **kw):
+    order = (time.time_ns(), "s1")
+    claim_mark(state, env["ORCA_WORKTREE_ID"], order)
+    job = ob.Job(
+        agent=agent,
+        worktree_id=env["ORCA_WORKTREE_ID"],
+        transcript_path=str(transcript),
+        length=transcript.stat().st_size,
+        order_ns=order[0],
+        session_id="s1",
+        turn_id=kw.get("turn_id", ""),
+        last_assistant_message=kw.get("last", "最新の返答"),
+    )
+    path = state / "jobs" / "job.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(asdict(job)))
+    return path
+
+
+@pytest.fixture
+def claude_job(tmp_path, env, state):
+    t = write_jsonl(tmp_path / "c.jsonl", [human("SECRET依頼"), assistant_text("返答")])
+    return make_job(tmp_path, env, state, "claude", t)
+
+
+@pytest.fixture
+def codex_job(tmp_path, env, state):
+    t = write_jsonl(
+        tmp_path / "x.jsonl", [session_meta(), user_item("t1", "依頼1"), user_item("t2", "依頼2")]
+    )
+    return make_job(tmp_path, env, state, "codex", t, turn_id="t2")
+
+
+def prompt_text(fake):
+    return (fake / "prompt.txt").read_text()
+
+
+def test_worker_writes_board_for_claude(fake_bin, claude_job, env):
+    run_worker(str(claude_job), env)
+    calls = read_calls(fake_bin)
+    assert calls[-1][:5] == [
+        "worktree",
+        "set",
+        "--worktree",
+        "id:repo-1::/work/wt-a",
+        "--workspace-status",
+    ]
+    assert calls[-1][5] == "in-review"
+    assert calls[-1][6] == "--comment"
+    assert re.fullmatch(r"\d\d/\d\d \d\d:\d\d 済: .+ / 待ち: .+", calls[-1][7])
+    assert "前のコメント: 前の行" in prompt_text(fake_bin)
+    assert not claude_job.exists()
+
+
+def test_worker_writes_board_for_codex(fake_bin, codex_job, env):
+    run_worker(str(codex_job), env)
+    args = (fake_bin / "codex-args.log").read_text().splitlines()
+    for flag in [
+        "--disable", "hooks", "--ephemeral", "--ignore-user-config", "--ignore-rules",
+        "--skip-git-repo-check", "-c", "project_doc_max_bytes=0",
+        "skills.include_instructions=false",
+        "-s", "read-only", "-m", "gpt-6-luna", "model_reasoning_effort=low",
+        "--output-schema", "-o",
+    ]:  # fmt: skip
+        assert flag in args
+    workdir = Path(args[args.index("-C") + 1])
+    assert not workdir.exists()
+    assert read_calls(fake_bin)[-1][1] == "set"
+
+
+def test_worker_excludes_requests_after_snapshot(fake_bin, claude_job, env, tmp_path):
+    t = tmp_path / "c.jsonl"
+    with t.open("a") as f:
+        f.write(json.dumps(human("後から送った依頼")) + "\n")
+    run_worker(str(claude_job), env)
+    assert "後から送った依頼" not in prompt_text(fake_bin)
+
+
+def test_worker_skips_when_mark_moved(fake_bin, claude_job, env, state):
+    claim_mark(state, env["ORCA_WORKTREE_ID"], (10**30, "later"))
+    run_worker(str(claude_job), env)
+    assert not any(c[1] == "set" for c in read_calls(fake_bin))
+
+
+def test_worker_skips_without_human_request(fake_bin, env, state, tmp_path):
+    t = write_jsonl(tmp_path / "e.jsonl", [assistant_text("only")])
+    run_worker(str(make_job(tmp_path, env, state, "claude", t)), env)
+    assert not (fake_bin / "prompt.txt").exists()
+    assert not (fake_bin / "calls.log").exists()
+
+
+def test_worker_skips_invalid_model_output(fake_bin, claude_job, env):
+    bad = {"is_error": False, "structured_output": {"column": "todo", "done": "a", "waiting": "b"}}
+    (fake_bin / "claude.out").write_text(json.dumps(bad))
+    run_worker(str(claude_job), env)
+    assert not any(c[1] == "set" for c in read_calls(fake_bin))
+
+
+def test_worker_skips_when_model_fails(fake_bin, claude_job, env):
+    (fake_bin / "claude.fail").touch()
+    run_worker(str(claude_job), env)
+    assert not any(c[1] == "set" for c in read_calls(fake_bin))
+
+
+def test_worker_skips_when_model_reports_error(fake_bin, claude_job, env):
+    (fake_bin / "claude.out").write_text(
+        json.dumps({"is_error": True, "structured_output": DEFAULT_MODEL_OUT})
+    )
+    run_worker(str(claude_job), env)
+    assert not any(c[1] == "set" for c in read_calls(fake_bin))
+
+
+def test_worker_skips_when_orca_fails(fake_bin, claude_job, env):
+    (fake_bin / "orca.show.fail").touch()
+    run_worker(str(claude_job), env)
+    assert not (fake_bin / "prompt.txt").exists()
+    assert not any(c[1] == "set" for c in read_calls(fake_bin))
+
+
+def test_worker_gives_up_on_hanging_orca(fake_bin, claude_job, env, monkeypatch):
+    monkeypatch.setattr(ob, "ORCA_TIMEOUT_SEC", 1)
+    (fake_bin / "orca.show.sleep").write_text("30")
+    started = time.monotonic()
+    run_worker(str(claude_job), env)
+    assert time.monotonic() - started < 10
+    assert not any(c[1] == "set" for c in read_calls(fake_bin))
+
+
+def test_worker_uses_orca_ide_when_orca_is_missing(fake_bin_orca_ide_only, claude_job, env):
+    calls = read_calls(fake_bin_orca_ide_only)
+    assert calls == []
+    run_worker(str(claude_job), env)
+    calls = read_calls(fake_bin_orca_ide_only)
+    assert calls[0][:2] == ["worktree", "show"]
+    assert calls[-1][:2] == ["worktree", "set"]
+    assert cli_names_logged(fake_bin_orca_ide_only) == {"orca-ide"}
+
+
+def test_worker_skips_without_orca_cli(fake_bin_without_orca, claude_job, env, state):
+    run_worker(str(claude_job), env)
+    assert not (fake_bin_without_orca / "prompt.txt").exists()
+    assert "no-orca-cli" in (state / "last-error.log").read_text()
+
+
+def test_worker_waits_debug_delay(fake_bin, claude_job, env, state):
+    (state / "delay-sec").write_text("1\n")
+    started = time.monotonic()
+    run_worker(str(claude_job), env)
+    assert time.monotonic() - started >= 1
+    assert read_calls(fake_bin)[-1][1] == "set"
+
+
+@pytest.mark.parametrize("text", ["0", "31", "x", ""])
+def test_debug_delay_ignores_out_of_range(tmp_path, text):
+    (tmp_path / "delay-sec").write_text(text)
+    assert debug_delay(tmp_path) == 0
+
+
+def test_worker_trace_has_no_content(fake_bin, claude_job, env, state):
+    (state / "trace").touch()
+    run_worker(str(claude_job), env)
+    log = (state / "trace.log").read_text()
+    assert log.splitlines()[-1].endswith(" worker decision=written")
+    assert "SECRET" not in log
+
+
+def test_worker_releases_write_lock(fake_bin, claude_job, env, state):
+    run_worker(str(claude_job), env)
+    lock = state / f"{ob.worktree_key(env['ORCA_WORKTREE_ID'])}.write.lock"
+    code = "import fcntl,sys;f=open(sys.argv[1],'a');fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)"
+    assert subprocess.run([sys.executable, "-c", code, str(lock)], check=False).returncode == 0
+
+
+def test_hook_returns_before_model_and_worker_writes_later(fake_bin, claude_transcript, env, state):
+    (fake_bin / "claude.sleep").write_text("2")
+    full_env = {**env, "PATH": os.environ["PATH"], "FAKE_DIR": str(fake_bin)}
+    python = os.environ.get("ORCA_BOARD_TEST_PYTHON", sys.executable)
+    started = time.monotonic()
+    result = subprocess.run(
+        [python, str(SCRIPT)],
+        input=stop_input(claude_transcript),
+        env=full_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert time.monotonic() - started < 1.5
+    assert result.stdout == ""
+    assert result.returncode == 0
+    assert not any(c[1] == "set" for c in read_calls(fake_bin))
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and not any(c[1] == "set" for c in read_calls(fake_bin)):
+        time.sleep(0.2)
+    assert any(c[1] == "set" for c in read_calls(fake_bin))
+    assert list((state / "jobs").glob("*.json")) == []

@@ -9,8 +9,11 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unicodedata
 from collections.abc import Mapping
@@ -484,10 +487,197 @@ def run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
     trace(state, "hook", "decision=spawned")
 
 
+# --- 裏の処理 ---------------------------------------------------------------- #
+
+
+def _run(
+    args: list[str], *, timeout: float, stdin_text: str | None = None, cwd: Path | None = None
+) -> str | None:
+    """終了コード 0 のときだけ標準出力を返す。時間切れでは子孫ごと止める。"""
+    # 子が孫を残したまま止まると、パイプが開いたままで communicate が戻らないので、
+    # 新しいセッションで起こして、時間切れにはプロセスグループごと落とす
+    try:
+        proc = subprocess.Popen(
+            args,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            cwd=cwd,
+            start_new_session=True,
+        )
+    except OSError:
+        return None
+    try:
+        out, _ = proc.communicate(stdin_text, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(OSError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        with contextlib.suppress(Exception):
+            proc.communicate(timeout=5)
+        return None
+    except OSError:
+        return None
+    return out if proc.returncode == 0 else None
+
+
+def call_claude(prompt: str, workdir: Path) -> object | None:
+    args = [
+        "claude", "-p", "--safe-mode", "--model", "haiku", "--tools", "",
+        "--no-session-persistence", "--output-format", "json",
+        "--json-schema", json.dumps(RESULT_SCHEMA),
+    ]  # fmt: skip
+    out = _run(args, timeout=MODEL_TIMEOUT_SEC, stdin_text=prompt, cwd=workdir)
+    if out is None:
+        return None
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or data.get("is_error"):
+        return None
+    return data.get("structured_output")
+
+
+def codex_args(workdir: Path, io_dir: Path) -> list[str]:
+    return [
+        "codex", "exec", "--disable", "hooks", "--ephemeral", "--ignore-user-config",
+        "--ignore-rules", "--skip-git-repo-check",
+        "-C", str(workdir),
+        "-c", "project_doc_max_bytes=0",
+        "-c", "skills.include_instructions=false",
+        "-s", "read-only", "-m", "gpt-6-luna",
+        "-c", "model_reasoning_effort=low",
+        "--output-schema", str(io_dir / "schema.json"),
+        "-o", str(io_dir / "out.json"),
+    ]  # fmt: skip
+
+
+def call_codex(prompt: str, workdir: Path, io_dir: Path) -> object | None:
+    (io_dir / "schema.json").write_text(json.dumps(RESULT_SCHEMA), encoding="utf-8")
+    if (
+        _run(codex_args(workdir, io_dir), timeout=MODEL_TIMEOUT_SEC, stdin_text=prompt, cwd=workdir)
+        is None
+    ):
+        return None
+    try:
+        return json.loads((io_dir / "out.json").read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def orca_cli() -> str | None:
+    for name in ORCA_CLI_NAMES:
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def read_board_comment(cli: str, worktree_id: str) -> str | None:
+    out = _run(
+        [cli, "worktree", "show", "--worktree", f"id:{worktree_id}", "--json"],
+        timeout=ORCA_TIMEOUT_SEC,
+    )
+    if out is None:
+        return None
+    try:
+        comment = json.loads(out)["result"]["worktree"].get("comment")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return comment if isinstance(comment, str) else ""
+
+
+def write_board(cli: str, worktree_id: str, column: str, comment: str) -> bool:
+    args = [
+        cli, "worktree", "set", "--worktree", f"id:{worktree_id}",
+        "--workspace-status", column, "--comment", comment, "--json",
+    ]  # fmt: skip
+    return _run(args, timeout=ORCA_TIMEOUT_SEC) is not None
+
+
+def debug_delay(state: Path) -> int:
+    try:
+        value = int((state / "delay-sec").read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return 0
+    return value if 1 <= value <= DELAY_MAX_SEC else 0
+
+
+def _give_up(state: Path, reason: str) -> None:
+    with contextlib.suppress(OSError):
+        (state / "last-error.log").write_text(reason + "\n", encoding="utf-8")
+    trace(state, "worker", f"decision={reason}")
+
+
+def _load_job(job_path: str) -> Job | None:
+    try:
+        path = Path(job_path)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        path.unlink()
+        return Job(**data)
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def run_worker(job_path: str, env: Mapping[str, str]) -> None:
+    state = state_dir(env)
+    job = _load_job(job_path)
+    if job is None:
+        return _give_up(state, "bad-job")
+    records = read_records(job.transcript_path, job.length)
+    if not records:
+        return _give_up(state, "read-failed")
+    if job.agent == "claude":
+        excerpt = extract_claude(records, job.last_assistant_message)
+    else:
+        index = Path(env.get("HOME") or Path.home()) / ".codex" / "session_index.jsonl"
+        title = codex_title(index, job.session_id)
+        excerpt = extract_codex(records, job.turn_id, job.last_assistant_message, title)
+    if not excerpt.requests:
+        return _give_up(state, "no-request")
+    cli = orca_cli()
+    if cli is None:
+        return _give_up(state, "no-orca-cli")
+    prev = read_board_comment(cli, job.worktree_id)
+    if prev is None:
+        return _give_up(state, "board-read-failed")
+    delay = debug_delay(state)
+    if delay:
+        time.sleep(delay)
+    prompt = build_prompt(prev, excerpt)
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp) / "work"
+        work.mkdir()
+        result = (
+            call_claude(prompt, work)
+            if job.agent == "claude"
+            else call_codex(prompt, work, Path(tmp))
+        )
+    if result is None:
+        return _give_up(state, "model-failed")
+    composed = compose_comment(result, datetime.now())
+    if composed is None:
+        return _give_up(state, "invalid-output")
+    column, comment = composed
+    with open(_mark_path(state, job.worktree_id, ".write.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not mark_is(state, job.worktree_id, (job.order_ns, job.session_id)):
+            return _give_up(state, "superseded")
+        if not write_board(cli, job.worktree_id, column, comment):
+            return _give_up(state, "board-write-failed")
+    trace(state, "worker", "decision=written")
+    return None
+
+
 def main(argv: list[str]) -> int:
     # hook の入口は標準出力に何も書かず、例外も外へ出さず 0 で返す
     with contextlib.suppress(Exception):
-        run_hook(sys.stdin.read(), os.environ)
+        if argv[:1] == ["--worker"] and len(argv) == 2:
+            run_worker(argv[1], os.environ)
+        else:
+            run_hook(sys.stdin.read(), os.environ)
     return 0
 
 
