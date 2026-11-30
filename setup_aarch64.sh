@@ -64,6 +64,7 @@ if type claude >/dev/null 2>&1; then
   create_symlink "$SCRIPT_DIR/.config/agents/AGENTS.md" "$HOME/.claude/CLAUDE.md"
   # settings.json は sandbox を on にした場合に symlink だと bubblewrap が起動できなくなるので hard link
   create_hardlink "$SCRIPT_DIR/.config/claude/settings.json" "$HOME/.claude/settings.json"
+  "$SCRIPT_DIR/.config/agents/hooks/orca-board.py" --register-claude "$HOME/.claude/settings.json"
   create_symlink "$SCRIPT_DIR/.config/claude/hooks" "$HOME/.claude/hooks"
   create_symlink "$SCRIPT_DIR/.config/claude/statusline.py" "$HOME/.claude/statusline.py"
   create_symlink "$SCRIPT_DIR/.config/sandbox-runtime/.srt-settings.json" "$HOME/.srt-settings.json"
@@ -98,6 +99,8 @@ if type codex >/dev/null 2>&1; then
   create_copy "$SCRIPT_DIR/.config/codex/config.toml" "$HOME/.codex/config.toml"
   # symlink の .rules は Codex が読まないので写す
   create_copy "$SCRIPT_DIR/.config/codex/rules/dotfiles.rules" "$HOME/.codex/rules/dotfiles.rules"
+  # Codex は新しい hook を `/hooks` で信頼するまで動かさない (導入の手順は orca-board.py の先頭)
+  "$SCRIPT_DIR/.config/agents/hooks/orca-board.py" --register-codex "$HOME/.codex/hooks.json"
 fi
 # === docker
 if ! type docker >/dev/null 2>&1; then

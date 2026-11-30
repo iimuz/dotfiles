@@ -1,5 +1,81 @@
 #!/usr/bin/env python3
-"""Orca board writer (docstring is completed in the registration task)."""
+"""Write an Orca worktree's board column and a one-line progress note on Stop.
+
+What it does:
+    On the ``Stop`` of an interactive Claude Code or Codex session running in an
+    Orca tab, a small background model (Haiku for Claude, ``gpt-6-luna`` for
+    Codex) picks the board column and writes ``MM/DD HH:MM 済: ... / 待ち: ...``
+    as the worktree comment. Non-interactive runs (``claude -p``, ``codex exec``),
+    Orca workers and runs without ``ORCA_WORKTREE_ID`` do nothing. The hook entry
+    only decides, snapshots the transcript length and detaches a worker; the model
+    call and the ``orca`` commands run in the worker.
+
+Usage:
+    (no args)                       hook entry (Stop JSON on stdin)
+    --worker <job>                  background worker (started by the hook)
+    --register-claude <settings.json>   append the Stop hook to Claude Code
+    --register-codex <hooks.json>       append the Stop hook to Codex (creates the file)
+
+Board CLI: ``orca`` if it is on PATH, otherwise ``orca-ide``.
+
+Verification files: in the state directory (``${XDG_STATE_HOME:-~/.local/state}/orca-board/``,
+``$S`` below) an empty ``trace`` makes the hook and worker append decision words
+(never conversation text) to ``trace.log``; ``delay-sec`` with an integer 1-30 makes
+the worker wait that many seconds before calling the model. Remove both after checking.
+
+Install and verify (a human does this once; the unattended build cannot):
+    1. From the primary checkout run ``setup_mac.sh`` (macOS) or ``setup_aarch64.sh``
+       (aarch64 Linux), or run ``~/.config/agents/hooks/orca-board.py --register-claude
+       ~/.claude/settings.json`` and ``... --register-codex ~/.codex/hooks.json``.
+       Pass: the Stop hook line is at the end of both files' ``Stop`` lists.
+    2. Start Codex and trust the added ``Stop`` hook in ``/hooks``. Only needed when
+       the registered command line changes (editing this script does not need it).
+    3. aarch64 Linux only: in an Orca tab, ``orca-ide worktree show --worktree
+       id:$ORCA_WORKTREE_ID --json`` returns JSON with ``result.worktree.comment`` and
+       ``orca-ide worktree set --help`` lists ``--workspace-status`` and ``--comment``.
+    4. Check the turn returns first, for Claude Code and Codex separately. Create
+       ``$S/trace`` and write ``15`` to ``$S/delay-sec``. In another terminal run
+       ``while :; do date +%T; orca worktree show --worktree id:<tab ORCA_WORKTREE_ID>
+       --json | jq -r .result.worktree.comment; sleep 1; done`` (``orca-ide`` on aarch64).
+       In the tab, use an exchange whose expected column is clear (for example ask the
+       agent to write a short design note and ask you to review it -> ``in-review``;
+       ask a plain question and let it answer -> ``completed``). Read back both the
+       board column and the comment after the writer finishes.
+       Do not judge the hook's delay by how long the next reply takes. Check two
+       moments separately: (a) the next turn is accepted and starts processing --
+       the second prompt you send right after the first reply is taken and the agent
+       starts answering, while the poll still shows the previous comment; (b) the
+       background worker updates the board -- the poll shows the new comment about
+       15 seconds later. ``$S/trace.log`` has ``hook ... decision=spawned`` at the
+       time the first reply ended. The second Stop replaces the order mark, so the
+       first worker may end with ``worker decision=superseded`` and the second with
+       ``worker decision=written`` (either writing is a pass). If the hook waits for
+       the worker the turn is held for about the 10 second hook limit: fail.
+    5. Check the hook is called and skips: keep ``$S/trace``, remove ``$S/delay-sec``.
+       First confirm the interactive lines (``agent=claude ... decision=target`` then
+       ``decision=spawned``; same for Codex). Then from inside an Orca tab run
+       ``claude -p 'ok'`` and ``codex exec 'ok'``. Pass: the board does not change and
+       ``trace.log`` gains ``agent=claude transcript=yes decision=claude-entrypoint``
+       and ``agent=codex transcript=yes decision=codex-originator``. No line means the
+       hook was not called (for Codex: not trusted, or ``codex exec`` runs no hook);
+       ``transcript=no`` means the transcript path was not passed: fail.
+    6. Run one Orca worker. Pass: the board does not change and its ``Stop`` line is
+       ``decision=claude-entrypoint`` or ``decision=codex-worker``. Confirm a Codex
+       worker transcript's first request still starts with the worker prefix
+       (``WORKER_PREFIX``). During the summary turn (after ``decision=spawned``) the
+       Orca tab status must not change and ``trace.log`` must not gain a line for the
+       summarizing model's own ``Stop``.
+    7. Restart Orca. Pass: ``~/.claude/settings.json`` and ``~/.codex/hooks.json`` still
+       hold this hook, existing hooks keep their positions and Codex trust is intact.
+       Finally delete ``$S/trace`` and ``$S/trace.log``.
+
+Why a run wrote nothing: the last reason is in ``$S/last-error.log``.
+
+Constraints: the summarizing Codex reads ``~/.codex/AGENTS.md`` and its text joins the
+prompt. Codex interactivity is judged from the transcript's first line, so a transcript
+started interactively and resumed with ``codex exec resume`` still writes the board,
+and one started with ``codex exec`` and resumed interactively does not.
+"""
 
 from __future__ import annotations
 
@@ -671,7 +747,51 @@ def run_worker(job_path: str, env: Mapping[str, str]) -> None:
     return None
 
 
+# --- 登録 -------------------------------------------------------------------- #
+
+HOOK_GROUP = {"hooks": [{"type": "command", "command": HOOK_COMMAND, "timeout": HOOK_TIMEOUT_SEC}]}
+
+
+def register_stop_hook(path: Path, *, create_missing: bool) -> bool:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        if not create_missing:
+            raise
+        data: object = {"hooks": {"Stop": []}}
+    else:
+        data = json.loads(text)  # 壊れていれば ValueError のまま、書かずに返す
+    if not isinstance(data, dict):
+        raise ValueError("top level is not an object")
+    hooks = data.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError("hooks is not an object")
+    groups = hooks.setdefault("Stop", [])
+    if not isinstance(groups, list):
+        raise ValueError("hooks.Stop is not a list")
+    for group in groups:
+        for hook in group.get("hooks", []) if isinstance(group, dict) else []:
+            if isinstance(hook, dict) and hook.get("command") == HOOK_COMMAND:
+                return False
+    groups.append(HOOK_GROUP)
+    # hard link を保つため、置き換えずに同じファイルへ上書きする
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    return True
+
+
+def _register(argv: list[str]) -> int:
+    try:
+        register_stop_hook(Path(argv[1]), create_missing=argv[0] == "--register-codex")
+    except Exception as e:
+        print(f"orca-board: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[0] in ("--register-claude", "--register-codex"):
+        return _register(argv)
     # hook の入口は標準出力に何も書かず、例外も外へ出さず 0 で返す
     with contextlib.suppress(Exception):
         if argv[:1] == ["--worker"] and len(argv) == 2:

@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 from config.agents.hooks.orca_board import (
+    HOOK_COMMAND,
+    HOOK_GROUP,
     PROMPT_TEMPLATE,
     WORKER_PREFIX,
     Excerpt,
@@ -28,6 +30,7 @@ from config.agents.hooks.orca_board import (
     mark_is,
     normalize,
     read_records,
+    register_stop_hook,
     run_hook,
     run_worker,
     target_agent,
@@ -784,3 +787,90 @@ def test_hook_returns_before_model_and_worker_writes_later(fake_bin, claude_tran
         time.sleep(0.2)
     assert any(c[1] == "set" for c in read_calls(fake_bin))
     assert list((state / "jobs").glob("*.json")) == []
+
+
+# --- Task 5 ---------------------------------------------------------------- #
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+ORCA_GROUP = {
+    "hooks": [
+        {
+            "type": "command",
+            "command": ": orca-agent-hook-form=2; /bin/sh agent-hooks/codex-hook.sh",
+            "timeout": 10,
+            "statusMessage": "Reporting status to Orca",
+        }
+    ]
+}
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+class TestRegisterStopHook:
+    def test_appends_after_existing_groups(self, tmp_path):
+        p = write_json(
+            tmp_path / "hooks.json", {"hooks": {"SessionStart": [ORCA_GROUP], "Stop": [ORCA_GROUP]}}
+        )
+        assert register_stop_hook(p, create_missing=True)
+        data = json.loads(p.read_text())
+        assert data["hooks"]["Stop"] == [ORCA_GROUP, HOOK_GROUP]
+        assert data["hooks"]["SessionStart"] == [ORCA_GROUP]
+        assert list(data) == ["hooks"]
+
+    def test_idempotent(self, tmp_path):
+        p = write_json(tmp_path / "hooks.json", {"hooks": {"Stop": [ORCA_GROUP]}})
+        register_stop_hook(p, create_missing=True)
+        before = p.read_text()
+        assert not register_stop_hook(p, create_missing=True)
+        assert p.read_text() == before
+
+    def test_creates_missing_codex_file(self, tmp_path):
+        p = tmp_path / "hooks.json"
+        assert register_stop_hook(p, create_missing=True)
+        assert json.loads(p.read_text()) == {"hooks": {"Stop": [HOOK_GROUP]}}
+
+    def test_missing_claude_file_raises(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            register_stop_hook(tmp_path / "settings.json", create_missing=False)
+
+    @pytest.mark.parametrize("text", ["{broken", "[1]", '{"hooks": 1}'])
+    def test_broken_json_is_not_overwritten(self, tmp_path, text):
+        p = tmp_path / "hooks.json"
+        p.write_text(text)
+        with pytest.raises(ValueError):
+            register_stop_hook(p, create_missing=True)
+        assert p.read_text() == text
+
+    def test_keeps_hardlink(self, tmp_path):
+        p = write_json(tmp_path / "settings.json", {"model": "opus", "hooks": {}})
+        link = tmp_path / "linked.json"
+        os.link(p, link)
+        register_stop_hook(p, create_missing=False)
+        assert os.stat(p).st_ino == os.stat(link).st_ino
+        assert list(json.loads(link.read_text())) == ["model", "hooks"]
+
+    def test_command_has_no_orca_fragments(self):
+        assert "agent-hooks/" not in HOOK_COMMAND
+
+    def test_main_register_returns_exit_codes(self, tmp_path, capsys):
+        p = tmp_path / "hooks.json"
+        assert ob.main(["--register-codex", str(p)]) == 0
+        assert ob.main(["--register-claude", str(tmp_path / "none.json")]) == 1
+        assert capsys.readouterr().out == ""
+
+
+def test_repo_claude_settings_registers_hook():
+    data = json.loads((REPO_ROOT / ".config/claude/settings.json").read_text())
+    stop = data["hooks"]["Stop"]
+    assert stop[-1] == HOOK_GROUP
+    assert sum(h["command"] == HOOK_COMMAND for g in stop for h in g["hooks"]) == 1
+
+
+@pytest.mark.parametrize("name", ["setup_mac.sh", "setup_aarch64.sh"])
+def test_setup_scripts_register_hook(name):
+    text = (REPO_ROOT / name).read_text()
+    assert '--register-claude "$HOME/.claude/settings.json"' in text
+    assert '--register-codex "$HOME/.codex/hooks.json"' in text
