@@ -878,3 +878,101 @@ def test_setup_scripts_register_hook(name):
     text = (REPO_ROOT / name).read_text()
     assert '--register-claude "$HOME/.claude/settings.json"' in text
     assert '--register-codex "$HOME/.codex/hooks.json"' in text
+
+
+# --- Round 10 -------------------------------------------------------------- #
+
+
+def image_item(turn_id, kind):
+    return _item(
+        turn_id, {"type": "UserMessage", "content": [{"type": kind, "path": "/SECRET.png"}]}
+    )
+
+
+@pytest.mark.parametrize("kind", ["image", "local_image", "LocalImage"])
+def test_codex_image_only_request_is_kept_without_path(kind):
+    assert codex_requests([image_item("t1", kind)]) == ["(画像)"]
+
+
+def test_codex_image_with_text_keeps_text():
+    item = _item(
+        "t1",
+        {
+            "type": "UserMessage",
+            "content": [
+                {"type": "local_image", "path": "/a.png"},
+                {"type": "text", "text": "見て"},
+            ],
+        },
+    )
+    assert codex_requests([item]) == ["見て"]
+
+
+def test_stopped_waiting_rule_requires_reason_not_just_continue():
+    rule = next(
+        x for x in PROMPT_TEMPLATE.splitlines() if x.startswith("- in-progress で人への依頼が無い")
+    )
+    assert "止まった理由" in rule
+    assert "だけで終えない" in rule
+
+
+def test_spawn_worker_writes_private_job_with_clipped_reply(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(ob.subprocess, "Popen", lambda args, **_k: started.append(args))
+    old = os.umask(0o022)
+    try:
+        ob.spawn_worker(
+            tmp_path,
+            ob.Job("claude", "w", "/t", 1, 1, "s", "", "x" * 5000 + "TAIL"),
+        )
+    finally:
+        os.umask(old)
+    (job_path,) = (tmp_path / "jobs").glob("*.json")
+    assert job_path.stat().st_mode & 0o777 == 0o600
+    saved = json.loads(job_path.read_text())["last_assistant_message"]
+    assert len(saved) == ob.RESPONSE_TAIL
+    assert saved.endswith("TAIL")
+    assert started
+
+
+def test_codex_summarizer_disables_file_reading_tools(fake_bin, codex_job, env):
+    run_worker(str(codex_job), env)
+    args = (fake_bin / "codex-args.log").read_text().splitlines()
+    disabled = {args[i + 1] for i, a in enumerate(args) if a == "--disable"}
+    assert {"hooks", "shell_tool", "unified_exec", "view_image"} <= disabled
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        (
+            'model = "x"\ncli_auth_credentials_store = "keyring"\n[tui]\n',
+            'cli_auth_credentials_store="keyring"',
+        ),
+        ('[tui]\ncli_auth_credentials_store = "keyring"\n', None),
+        ("", None),
+        ('cli_auth_credentials_store = "bad value"\n', None),
+    ],
+)
+def test_codex_summarizer_follows_auth_store(fake_bin, codex_job, env, tmp_path, config, expected):
+    (tmp_path / ".codex").mkdir(exist_ok=True)
+    (tmp_path / ".codex" / "config.toml").write_text(config)
+    run_worker(str(codex_job), env)
+    args = (fake_bin / "codex-args.log").read_text().splitlines()
+    stores = [a for a in args if a.startswith("cli_auth_credentials_store=")]
+    assert stores == ([expected] if expected else [])
+
+
+def test_codex_auth_store_honors_codex_home(fake_bin, codex_job, env, tmp_path):
+    home = tmp_path / "ch"
+    home.mkdir()
+    (home / "config.toml").write_text('cli_auth_credentials_store = "file"\n')
+    run_worker(str(codex_job), {**env, "CODEX_HOME": str(home)})
+    args = (fake_bin / "codex-args.log").read_text().splitlines()
+    assert 'cli_auth_credentials_store="file"' in args
+
+
+def test_install_steps_have_measurable_and_failure_checks():
+    doc = ob.__doc__
+    assert "within 1 second" in " ".join(doc.split())
+    assert "Make the board update fail" in doc
