@@ -59,7 +59,7 @@ class Excerpt:
     title: str
 
 
-def normalize(text: str) -> str:
+def _normalize(text: str) -> str:
     chars = [" " if unicodedata.category(c) == "Cc" or c in "\u2028\u2029" else c for c in text]
     return " ".join("".join(chars).split())
 
@@ -72,7 +72,7 @@ def _parse_line(line: bytes) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-def read_records(path: str, length: int) -> list[dict]:
+def _read_records(path: str, length: int) -> list[dict]:
     try:
         with open(path, "rb") as f:
             lines = f.read(length).split(b"\n")
@@ -101,11 +101,11 @@ def _build_excerpt(requests: list[str], past: list[str], last: str, title: str) 
     return Excerpt(
         tuple(r[:REQUEST_HEAD] for r in requests[-2:]),
         tuple(r[-RESPONSE_TAIL:] for r in responses),
-        normalize(title)[:TITLE_HEAD],
+        _normalize(title)[:TITLE_HEAD],
     )
 
 
-def extract_claude(records: list[dict], last: str) -> Excerpt:
+def _extract_claude(records: list[dict], last: str) -> Excerpt:
     turns: list[list[str]] = []  # [人の依頼, その turn の最後の返答]
     titles: dict[str, str] = {}
     for r in records:
@@ -144,14 +144,14 @@ def _codex_items(records: list[dict]) -> list[tuple[str, dict]]:
     return items
 
 
-def codex_requests(records: list[dict]) -> list[str]:
+def _codex_requests(records: list[dict]) -> list[str]:
     texts = (
         _text(i.get("content")) for _, i in _codex_items(records) if i.get("type") == "UserMessage"
     )
     return [t for t in texts if t and not ORCHESTRATION_RE.match(t.lstrip())]
 
 
-def extract_codex(records: list[dict], turn_id: str, last: str, title: str) -> Excerpt:
+def _extract_codex(records: list[dict], turn_id: str, last: str, title: str) -> Excerpt:
     answers: dict[str, str] = {}
     for tid, item in _codex_items(records):
         text = _text(item.get("content"))
@@ -159,10 +159,10 @@ def extract_codex(records: list[dict], turn_id: str, last: str, title: str) -> E
         if is_final and text and tid != turn_id:
             answers.pop(tid, None)  # 順番を最後の返答の位置にそろえる
             answers[tid] = text
-    return _build_excerpt(codex_requests(records), list(answers.values()), last, title)
+    return _build_excerpt(_codex_requests(records), list(answers.values()), last, title)
 
 
-def codex_title(index_path: Path, session_id: str) -> str:
+def _codex_title(index_path: Path, session_id: str) -> str:
     title = ""
     try:
         with open(index_path, "rb") as f:
@@ -205,23 +205,23 @@ def _numbered(items: tuple[str, ...]) -> str:
     return "\n".join(f"{i}. {t}" for i, t in enumerate(items, 1)) if items else "(なし)"
 
 
-def build_prompt(prev_comment: str, excerpt: Excerpt) -> str:
+def _build_prompt(prev_comment: str, excerpt: Excerpt) -> str:
     return PROMPT_TEMPLATE.format(
-        prev_comment=normalize(prev_comment)[:COMMENT_HEAD] or "(なし)",
+        prev_comment=_normalize(prev_comment)[:COMMENT_HEAD] or "(なし)",
         title=excerpt.title or "(なし)",
         requests=_numbered(excerpt.requests),
         responses=_numbered(excerpt.responses),
     )
 
 
-def compose_comment(result: object, now: datetime) -> tuple[str, str] | None:
+def _compose_comment(result: object, now: datetime) -> tuple[str, str] | None:
     if not isinstance(result, dict):
         return None
     column, done, waiting = result.get("column"), result.get("done"), result.get("waiting")
     if column not in BOARD_COLUMNS or not isinstance(done, str) or not isinstance(waiting, str):
         return None
-    done = normalize(done)[:FIELD_MAX]
-    waiting = normalize(waiting)[:FIELD_MAX]
+    done = _normalize(done)[:FIELD_MAX]
+    waiting = _normalize(waiting)[:FIELD_MAX]
     if not done or not waiting:
         return None
     if column == "completed":
@@ -233,12 +233,12 @@ def _first_codex_request(path: str) -> str:
     """記録の全体を読まないよう、最初の人の依頼が見つかったところで止める。"""
     with open(path, "rb") as f:
         for row in map(_parse_line, f):
-            for text in codex_requests([row] if row else []):
+            for text in _codex_requests([row] if row else []):
                 return text
     return ""
 
 
-def target_agent(payload: dict, env: Mapping[str, str]) -> str | None:
+def _target_agent(payload: dict, env: Mapping[str, str]) -> str | None:
     path = payload.get("transcript_path")
     if not env.get("ORCA_WORKTREE_ID") or not isinstance(path, str) or not os.path.isfile(path):
         return None
@@ -262,11 +262,11 @@ def _str(value: object) -> str:
     return value if isinstance(value, str) else ""
 
 
-def run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
+def _run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
     payload = json.loads(stdin_text)
     if not isinstance(payload, dict):
         return
-    agent = target_agent(payload, env)
+    agent = _target_agent(payload, env)
     if agent is None:
         return
     path = payload["transcript_path"]
@@ -314,7 +314,7 @@ def _run(
     return proc.stdout if proc.returncode == 0 else None
 
 
-def call_claude(prompt: str, workdir: Path) -> object | None:
+def _call_claude(prompt: str, workdir: Path) -> object | None:
     args = [
         "claude", "-p", "--safe-mode", "--model", "haiku", "--tools", "",
         "--no-session-persistence", "--output-format", "json",
@@ -330,7 +330,7 @@ def call_claude(prompt: str, workdir: Path) -> object | None:
     return data.get("structured_output")
 
 
-def codex_args(workdir: Path, io_dir: Path) -> list[str]:
+def _codex_args(workdir: Path, io_dir: Path) -> list[str]:
     return [
         "codex", "exec", "--disable", "hooks", "--ephemeral", "--ignore-user-config",
         "--ignore-rules", "--skip-git-repo-check",
@@ -347,10 +347,10 @@ def codex_args(workdir: Path, io_dir: Path) -> list[str]:
     ]  # fmt: skip
 
 
-def call_codex(prompt: str, workdir: Path, io_dir: Path) -> object | None:
+def _call_codex(prompt: str, workdir: Path, io_dir: Path) -> object | None:
     (io_dir / "schema.json").write_text(json.dumps(RESULT_SCHEMA), encoding="utf-8")
     out = _run(
-        codex_args(workdir, io_dir), timeout=MODEL_TIMEOUT_SEC, stdin_text=prompt, cwd=workdir
+        _codex_args(workdir, io_dir), timeout=MODEL_TIMEOUT_SEC, stdin_text=prompt, cwd=workdir
     )
     if out is None:
         return None
@@ -360,11 +360,11 @@ def call_codex(prompt: str, workdir: Path, io_dir: Path) -> object | None:
         return None
 
 
-def orca_cli() -> str | None:
+def _orca_cli() -> str | None:
     return shutil.which("orca") or shutil.which("orca-ide")
 
 
-def read_board_comment(cli: str, worktree_id: str) -> str | None:
+def _read_board_comment(cli: str, worktree_id: str) -> str | None:
     out = _run(
         [cli, "worktree", "show", "--worktree", f"id:{worktree_id}", "--json"],
         timeout=ORCA_TIMEOUT_SEC,
@@ -376,7 +376,7 @@ def read_board_comment(cli: str, worktree_id: str) -> str | None:
     return comment if isinstance(comment, str) else ""
 
 
-def write_board(cli: str, worktree_id: str, column: str, comment: str) -> bool:
+def _write_board(cli: str, worktree_id: str, column: str, comment: str) -> bool:
     args = [
         cli, "worktree", "set", "--worktree", f"id:{worktree_id}",
         "--workspace-status", column, "--comment", comment, "--json",
@@ -391,38 +391,38 @@ def _fail(env: Mapping[str, str], reason: str) -> None:
         (state / "last-error.log").write_text(f"{datetime.now():%m/%d %H:%M} {reason}\n")
 
 
-def run_worker(stdin_text: str, env: Mapping[str, str]) -> None:
+def _run_worker(stdin_text: str, env: Mapping[str, str]) -> None:
     job = json.loads(stdin_text)
-    records = read_records(job["transcript_path"], job["length"])
+    records = _read_records(job["transcript_path"], job["length"])
     if job["agent"] == "claude":
-        excerpt = extract_claude(records, job["last_assistant_message"])
+        excerpt = _extract_claude(records, job["last_assistant_message"])
     else:
         index = Path(env.get("CODEX_HOME") or Path.home() / ".codex") / "session_index.jsonl"
-        title = codex_title(index, job["session_id"])
-        excerpt = extract_codex(records, job["turn_id"], job["last_assistant_message"], title)
+        title = _codex_title(index, job["session_id"])
+        excerpt = _extract_codex(records, job["turn_id"], job["last_assistant_message"], title)
     if not excerpt.requests:
         return _fail(env, "no-request")
-    cli = orca_cli()
+    cli = _orca_cli()
     if cli is None:
         return _fail(env, "no-orca-cli")
-    prev = read_board_comment(cli, job["worktree_id"])
+    prev = _read_board_comment(cli, job["worktree_id"])
     if prev is None:
         return _fail(env, "board-read-failed")
-    prompt = build_prompt(prev, excerpt)
+    prompt = _build_prompt(prev, excerpt)
     with tempfile.TemporaryDirectory() as tmp:
         # 作業先の AGENTS.md や skill を読ませないよう、空のディレクトリで動かす
         work = Path(tmp) / "work"
         work.mkdir()
         if job["agent"] == "claude":
-            result = call_claude(prompt, work)
+            result = _call_claude(prompt, work)
         else:
-            result = call_codex(prompt, work, Path(tmp))
+            result = _call_codex(prompt, work, Path(tmp))
     if result is None:
         return _fail(env, "model-failed")
-    composed = compose_comment(result, datetime.now())
+    composed = _compose_comment(result, datetime.now())
     if composed is None:
         return _fail(env, "invalid-output")
-    if not write_board(cli, job["worktree_id"], *composed):
+    if not _write_board(cli, job["worktree_id"], *composed):
         return _fail(env, "board-write-failed")
     return None
 
@@ -431,9 +431,9 @@ def main(argv: list[str]) -> int:
     # 標準出力に何も書かず、失敗しても 0 で返して、本体のセッションと Orca の hook を止めない
     with contextlib.suppress(Exception):
         if argv == ["--worker"]:
-            run_worker(sys.stdin.read(), os.environ)
+            _run_worker(sys.stdin.read(), os.environ)
         else:
-            run_hook(sys.stdin.read(), os.environ)
+            _run_hook(sys.stdin.read(), os.environ)
     return 0
 
 

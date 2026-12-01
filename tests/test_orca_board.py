@@ -16,16 +16,16 @@ import pytest
 from config.agents.hooks.orca_board import (
     ORCA_WORKER_PROMPT_HEAD,
     Excerpt,
-    build_prompt,
-    codex_title,
-    compose_comment,
-    extract_claude,
-    extract_codex,
-    normalize,
-    read_records,
-    run_hook,
-    run_worker,
-    target_agent,
+    _build_prompt,
+    _codex_title,
+    _compose_comment,
+    _extract_claude,
+    _extract_codex,
+    _normalize,
+    _read_records,
+    _run_hook,
+    _run_worker,
+    _target_agent,
 )
 
 ob = sys.modules["config.agents.hooks.orca_board"]
@@ -89,9 +89,9 @@ def test_read_records_stops_at_length_and_drops_partial_lines(tmp_path):
     one = p.stat().st_size
     with p.open("a") as f:
         f.write('{broken\n{"n": 2}\n')
-    assert read_records(str(p), one) == [{"n": 1}]
-    assert read_records(str(p), one + 12) == [{"n": 1}]
-    assert read_records(str(tmp_path / "missing"), 10) == []
+    assert _read_records(str(p), one) == [{"n": 1}]
+    assert _read_records(str(p), one + 12) == [{"n": 1}]
+    assert _read_records(str(tmp_path / "missing"), 10) == []
 
 
 def test_claude_requests_are_human_turns_only():
@@ -104,7 +104,7 @@ def test_claude_requests_are_human_turns_only():
         human("二つ目"),
         assistant_text("途中の返答"),
     ]
-    assert extract_claude(records, "最新").requests == ("一つ目", "二つ目")
+    assert _extract_claude(records, "最新").requests == ("一つ目", "二つ目")
 
 
 def test_claude_responses_use_last_text_per_turn_and_exclude_current_turn():
@@ -117,7 +117,7 @@ def test_claude_responses_use_last_text_per_turn_and_exclude_current_turn():
         human("c"),
         assistant_text("c-current"),
     ]
-    assert extract_claude(records, "LAST").responses == ("a2", "b1", "LAST")
+    assert _extract_claude(records, "LAST").responses == ("a2", "b1", "LAST")
 
 
 def test_claude_title_prefers_custom_title():
@@ -127,11 +127,11 @@ def test_claude_title_prefers_custom_title():
         {"type": "ai-title", "aiTitle": "後の自動の題"},
         human("x"),
     ]
-    assert extract_claude(records, "").title == "人の題"
+    assert _extract_claude(records, "").title == "人の題"
 
 
 def test_excerpt_clips_request_head_and_response_tail():
-    ex = extract_claude([human("あ" * 1200), assistant_text("x"), human("y")], "い" * 1600 + "末")
+    ex = _extract_claude([human("あ" * 1200), assistant_text("x"), human("y")], "い" * 1600 + "末")
     assert ex.requests[0] == "あ" * 1000
     assert len(ex.responses[-1]) == 1500
     assert ex.responses[-1].endswith("末")
@@ -148,7 +148,7 @@ def test_codex_reads_item_completed_only():
         user_item("t2", "依頼2"),
         agent_item("t2", "final_answer", "今の返答"),
     ]
-    assert extract_codex(records, "t2", "LAST", "題") == Excerpt(
+    assert _extract_codex(records, "t2", "LAST", "題") == Excerpt(
         ("依頼1", "依頼2"), ("返答1", "LAST"), "題"
     )
 
@@ -156,37 +156,37 @@ def test_codex_reads_item_completed_only():
 def test_codex_title_last_matching_line(tmp_path):
     rows = [{"id": "s1", "thread_name": "古い題"}, {"id": "s1", "thread_name": "新しい題"}]
     index = write_jsonl(tmp_path / "session_index.jsonl", rows)
-    assert codex_title(index, "s1") == "新しい題"
-    assert codex_title(index, "missing") == ""
-    assert codex_title(tmp_path / "none.jsonl", "s1") == ""
+    assert _codex_title(index, "s1") == "新しい題"
+    assert _codex_title(index, "missing") == ""
+    assert _codex_title(tmp_path / "none.jsonl", "s1") == ""
 
 
 # --- 指示文と 1 行 ----------------------------------------------------------- #
 
 
 def test_normalize_collapses_controls():
-    assert normalize("  a\nb\t\tc\x07d\u2028e  ") == "a b c d e"
+    assert _normalize("  a\nb\t\tc\x07d\u2028e  ") == "a b c d e"
 
 
 def test_build_prompt_fills_sections():
-    p = build_prompt("行1\n行2", Excerpt(("依頼1", "依頼2"), (), "題"))
+    p = _build_prompt("行1\n行2", Excerpt(("依頼1", "依頼2"), (), "題"))
     assert "前のコメント: 行1 行2" in p
     assert "会話の題: 題" in p
     assert "1. 依頼1\n2. 依頼2" in p
     assert "長いものは末尾だけ):\n(なし)" in p
-    assert "前のコメント: (なし)" in build_prompt("", Excerpt(("x",), (), ""))
+    assert "前のコメント: (なし)" in _build_prompt("", Excerpt(("x",), (), ""))
 
 
 def test_compose_comment_formats_and_clips():
     result = {"column": "in-progress", "done": "a\nb" + "あ" * 50, "waiting": "設計書の確認"}
-    column, line = compose_comment(result, NOW)
+    column, line = _compose_comment(result, NOW)
     assert column == "in-progress"
     assert line == f"11/27 14:05 済: a b{'あ' * 37} / 待ち: 設計書の確認"
 
 
 def test_compose_comment_completed_forces_nashi():
     result = {"column": "completed", "done": "マージ済み", "waiting": "最終確認"}
-    assert compose_comment(result, NOW)[1].endswith("待ち: なし")
+    assert _compose_comment(result, NOW)[1].endswith("待ち: なし")
 
 
 @pytest.mark.parametrize(
@@ -200,7 +200,7 @@ def test_compose_comment_completed_forces_nashi():
     ],
 )
 def test_compose_comment_rejects_invalid(result):
-    assert compose_comment(result, NOW) is None
+    assert _compose_comment(result, NOW) is None
 
 
 # --- hook の入口 ------------------------------------------------------------ #
@@ -233,24 +233,24 @@ def stop_input(path, **kw):
 
 class TestTargetAgent:
     def test_claude_cli_is_target(self, env, claude_transcript):
-        assert target_agent({"transcript_path": str(claude_transcript)}, env) == "claude"
+        assert _target_agent({"transcript_path": str(claude_transcript)}, env) == "claude"
 
     @pytest.mark.parametrize("entry", ["sdk-cli", "orca", "claude-desktop", ""])
     def test_claude_non_cli_is_not_target(self, env, claude_transcript, entry):
         env["CLAUDE_CODE_ENTRYPOINT"] = entry
-        assert target_agent({"transcript_path": str(claude_transcript)}, env) is None
+        assert _target_agent({"transcript_path": str(claude_transcript)}, env) is None
 
     def test_missing_worktree_id_or_transcript(self, env, claude_transcript, tmp_path):
-        assert target_agent({"transcript_path": str(tmp_path / "nope")}, env) is None
-        assert target_agent({}, env) is None
+        assert _target_agent({"transcript_path": str(tmp_path / "nope")}, env) is None
+        assert _target_agent({}, env) is None
         del env["ORCA_WORKTREE_ID"]
-        assert target_agent({"transcript_path": str(claude_transcript)}, env) is None
+        assert _target_agent({"transcript_path": str(claude_transcript)}, env) is None
 
     @pytest.mark.parametrize("source", ["cli", "vscode"])
     def test_codex_tui_is_target_regardless_of_claude_entrypoint(self, env, tmp_path, source):
         env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
         p = codex_transcript(tmp_path, source=source)
-        assert target_agent({"transcript_path": str(p)}, env) == "codex"
+        assert _target_agent({"transcript_path": str(p)}, env) == "codex"
 
     @pytest.mark.parametrize(
         "meta",
@@ -262,13 +262,13 @@ class TestTargetAgent:
     )
     def test_codex_non_interactive_is_not_target(self, env, tmp_path, meta):
         p = codex_transcript(tmp_path, **meta)
-        assert target_agent({"transcript_path": str(p)}, env) is None
+        assert _target_agent({"transcript_path": str(p)}, env) is None
 
     def test_codex_orca_worker_is_not_target(self, env, tmp_path):
         p = codex_transcript(
             tmp_path, ("You have 1 orchestration message", ORCA_WORKER_PROMPT_HEAD + " ...")
         )
-        assert target_agent({"transcript_path": str(p)}, env) is None
+        assert _target_agent({"transcript_path": str(p)}, env) is None
 
 
 @pytest.fixture
@@ -286,7 +286,7 @@ def spawned(monkeypatch):
 
 
 def test_hook_passes_snapshot_on_stdin(env, claude_transcript, spawned):
-    run_hook(stop_input(claude_transcript, last_assistant_message="x" * 2000 + "末"), env)
+    _run_hook(stop_input(claude_transcript, last_assistant_message="x" * 2000 + "末"), env)
     (job,) = spawned
     assert job["agent"] == "claude"
     assert job["worktree_id"] == env["ORCA_WORKTREE_ID"]
@@ -297,8 +297,8 @@ def test_hook_passes_snapshot_on_stdin(env, claude_transcript, spawned):
 
 def test_hook_skips_non_target(env, claude_transcript, spawned):
     env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
-    run_hook(stop_input(claude_transcript), env)
-    run_hook("[1]", env)
+    _run_hook(stop_input(claude_transcript), env)
+    _run_hook("[1]", env)
     assert spawned == []
 
 
@@ -383,7 +383,7 @@ def job(transcript, agent="claude", **kw):
 
 
 def test_worker_writes_board_for_claude(fake_bin, claude_transcript, env):
-    run_worker(job(claude_transcript), env)
+    _run_worker(job(claude_transcript), env)
     (call,) = board_writes(fake_bin)
     assert call[:6] == [
         "worktree",
@@ -398,7 +398,7 @@ def test_worker_writes_board_for_claude(fake_bin, claude_transcript, env):
 
 
 def test_worker_writes_board_for_codex(fake_bin, tmp_path, env):
-    run_worker(job(codex_transcript(tmp_path), "codex", turn_id="t1"), env)
+    _run_worker(job(codex_transcript(tmp_path), "codex", turn_id="t1"), env)
     args = (fake_bin / "codex-args.log").read_text().splitlines()
     for flag in ["--ephemeral", "--ignore-user-config", "-s", "read-only", "-m", "gpt-6-luna"]:
         assert flag in args
@@ -412,13 +412,13 @@ def test_worker_excludes_requests_after_snapshot(fake_bin, claude_transcript, en
     payload = job(claude_transcript)
     with claude_transcript.open("a") as f:
         f.write(json.dumps(human("後から送った依頼")) + "\n")
-    run_worker(payload, env)
+    _run_worker(payload, env)
     assert "後から送った依頼" not in (fake_bin / "prompt.txt").read_text()
 
 
 @pytest.mark.parametrize("fake_bin", ["orca-ide"], indirect=True)
 def test_worker_uses_orca_ide_when_orca_is_missing(fake_bin, claude_transcript, env):
-    run_worker(job(claude_transcript), env)
+    _run_worker(job(claude_transcript), env)
     assert len(board_writes(fake_bin)) == 1
 
 
@@ -447,14 +447,14 @@ def test_worker_failure_writes_nothing(fake_bin, claude_transcript, tmp_path, en
         )
     else:
         (fake_bin / setup).touch()
-    run_worker(job(transcript), env)
+    _run_worker(job(transcript), env)
     assert board_writes(fake_bin) == []
     assert reason in (Path(env["XDG_STATE_HOME"]) / "orca-board" / "last-error.log").read_text()
 
 
 @pytest.mark.parametrize("fake_bin", [None], indirect=True)
 def test_worker_without_orca_cli_writes_nothing(fake_bin, claude_transcript, env):
-    run_worker(job(claude_transcript), env)
+    _run_worker(job(claude_transcript), env)
     assert not (fake_bin / "prompt.txt").exists()
 
 
@@ -462,7 +462,7 @@ def test_worker_gives_up_on_hanging_orca(fake_bin, claude_transcript, env, monke
     monkeypatch.setattr(ob, "ORCA_TIMEOUT_SEC", 1)
     (fake_bin / "orca.show.sleep").write_text("30")
     started = time.monotonic()
-    run_worker(job(claude_transcript), env)
+    _run_worker(job(claude_transcript), env)
     assert time.monotonic() - started < 10
     assert board_writes(fake_bin) == []
 
