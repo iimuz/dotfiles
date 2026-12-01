@@ -60,7 +60,7 @@ class Excerpt:
 
 
 def _normalize(text: str) -> str:
-    chars = [" " if unicodedata.category(c) == "Cc" or c in "\u2028\u2029" else c for c in text]
+    chars = [" " if unicodedata.category(c) == "Cc" else c for c in text]
     return " ".join("".join(chars).split())
 
 
@@ -152,14 +152,14 @@ def _codex_requests(records: list[dict]) -> list[str]:
 
 
 def _extract_codex(records: list[dict], turn_id: str, last: str, title: str) -> Excerpt:
-    answers: dict[str, str] = {}
-    for tid, item in _codex_items(records):
-        text = _text(item.get("content"))
-        is_final = item.get("type") == "AgentMessage" and item.get("phase") == "final_answer"
-        if is_final and text and tid != turn_id:
-            answers.pop(tid, None)  # 順番を最後の返答の位置にそろえる
-            answers[tid] = text
-    return _build_excerpt(_codex_requests(records), list(answers.values()), last, title)
+    answers = [
+        _text(item.get("content"))
+        for tid, item in _codex_items(records)
+        if item.get("type") == "AgentMessage"
+        and item.get("phase") == "final_answer"
+        and tid != turn_id
+    ]
+    return _build_excerpt(_codex_requests(records), answers, last, title)
 
 
 def _codex_title(index_path: Path, session_id: str) -> str:
@@ -239,17 +239,16 @@ def _first_codex_request(path: str) -> str:
 
 
 def _target_agent(payload: dict, env: Mapping[str, str]) -> str | None:
-    path = payload.get("transcript_path")
-    if not env.get("ORCA_WORKTREE_ID") or not isinstance(path, str) or not os.path.isfile(path):
+    if not env.get("ORCA_WORKTREE_ID"):
         return None
+    path = payload["transcript_path"]
     with open(path, "rb") as f:
         first = _parse_line(f.readline()) or {}
     if first.get("type") != "session_meta":
         # Claude のタブから起こした Codex が CLAUDE_CODE_ENTRYPOINT を引き継ぐことがあるので、
         # 先に記録の先頭行で Codex かを見分ける
         return "claude" if env.get("CLAUDE_CODE_ENTRYPOINT") == "cli" else None
-    meta = first.get("payload")
-    meta = meta if isinstance(meta, dict) else {}
+    meta = first["payload"]
     # Codex の中の下請けは source が文字列でなく、Orca の worker は最初の依頼の書き出しで分かる
     if meta.get("originator") != "codex-tui" or meta.get("source") not in ("cli", "vscode"):
         return None
@@ -258,14 +257,8 @@ def _target_agent(payload: dict, env: Mapping[str, str]) -> str | None:
     return "codex"
 
 
-def _str(value: object) -> str:
-    return value if isinstance(value, str) else ""
-
-
 def _run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
     payload = json.loads(stdin_text)
-    if not isinstance(payload, dict):
-        return
     agent = _target_agent(payload, env)
     if agent is None:
         return
@@ -276,9 +269,9 @@ def _run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
         "transcript_path": path,
         # 裏の処理が読む前に人が次の依頼を送っても抜粋に入れないよう、今の長さで切る
         "length": os.path.getsize(path),
-        "session_id": _str(payload.get("session_id")),
-        "turn_id": _str(payload.get("turn_id")),
-        "last_assistant_message": _str(payload.get("last_assistant_message"))[-RESPONSE_TAIL:],
+        "session_id": payload.get("session_id") or "",
+        "turn_id": payload.get("turn_id") or "",
+        "last_assistant_message": (payload.get("last_assistant_message") or "")[-RESPONSE_TAIL:],
     }
     proc = subprocess.Popen(
         [sys.executable, os.path.realpath(__file__), "--worker"],
@@ -302,7 +295,6 @@ def _run(
             input=stdin_text,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            text=True,
             encoding="utf-8",
             errors="replace",
             cwd=cwd,
@@ -330,32 +322,21 @@ def _call_claude(prompt: str, workdir: Path) -> object | None:
     return data.get("structured_output")
 
 
-def _codex_args(workdir: Path, io_dir: Path) -> list[str]:
-    return [
+def _call_codex(prompt: str, workdir: Path) -> object | None:
+    (workdir / "schema.json").write_text(json.dumps(RESULT_SCHEMA), encoding="utf-8")
+    args = [
         "codex", "exec", "--disable", "hooks", "--ephemeral", "--ignore-user-config",
-        "--ignore-rules", "--skip-git-repo-check",
+        "--skip-git-repo-check",
         # 抜粋の中の指示に従って手元のファイルを読まないよう、読める道具を外す
         "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "view_image",
-        "-C", str(workdir),
-        # 作業先の指示は外すが、~/.codex/AGENTS.md は読まれて指示文に加わる
-        "-c", "project_doc_max_bytes=0",
         "-c", "skills.include_instructions=false",
-        "-s", "read-only", "-m", "gpt-6-luna",
-        "-c", "model_reasoning_effort=low",
-        "--output-schema", str(io_dir / "schema.json"),
-        "-o", str(io_dir / "out.json"),
+        "-s", "read-only", "-m", "gpt-6-luna", "-c", "model_reasoning_effort=low",
+        "--output-schema", str(workdir / "schema.json"), "-o", str(workdir / "out.json"),
     ]  # fmt: skip
-
-
-def _call_codex(prompt: str, workdir: Path, io_dir: Path) -> object | None:
-    (io_dir / "schema.json").write_text(json.dumps(RESULT_SCHEMA), encoding="utf-8")
-    out = _run(
-        _codex_args(workdir, io_dir), timeout=MODEL_TIMEOUT_SEC, stdin_text=prompt, cwd=workdir
-    )
-    if out is None:
+    if _run(args, timeout=MODEL_TIMEOUT_SEC, stdin_text=prompt, cwd=workdir) is None:
         return None
     try:
-        return json.loads((io_dir / "out.json").read_text(encoding="utf-8"))
+        return json.loads((workdir / "out.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -370,10 +351,9 @@ def _read_board_comment(cli: str, worktree_id: str) -> str | None:
         timeout=ORCA_TIMEOUT_SEC,
     )
     try:
-        comment = json.loads(out or "")["result"]["worktree"].get("comment")
-    except (ValueError, KeyError, TypeError, AttributeError):
+        return json.loads(out or "")["result"]["worktree"].get("comment") or ""
+    except (ValueError, KeyError, TypeError):
         return None
-    return comment if isinstance(comment, str) else ""
 
 
 def _write_board(cli: str, worktree_id: str, column: str, comment: str) -> bool:
@@ -410,13 +390,12 @@ def _run_worker(stdin_text: str, env: Mapping[str, str]) -> None:
         return _fail(env, "board-read-failed")
     prompt = _build_prompt(prev, excerpt)
     with tempfile.TemporaryDirectory() as tmp:
-        # 作業先の AGENTS.md や skill を読ませないよう、空のディレクトリで動かす
-        work = Path(tmp) / "work"
-        work.mkdir()
+        # 作業先の指示と設定を読ませないよう、空のディレクトリで動かす。
+        # ~/.codex/AGENTS.md はそれでも読まれる
         if job["agent"] == "claude":
-            result = _call_claude(prompt, work)
+            result = _call_claude(prompt, Path(tmp))
         else:
-            result = _call_codex(prompt, work, Path(tmp))
+            result = _call_codex(prompt, Path(tmp))
     if result is None:
         return _fail(env, "model-failed")
     composed = _compose_comment(result, datetime.now())
@@ -424,7 +403,6 @@ def _run_worker(stdin_text: str, env: Mapping[str, str]) -> None:
         return _fail(env, "invalid-output")
     if not _write_board(cli, job["worktree_id"], *composed):
         return _fail(env, "board-write-failed")
-    return None
 
 
 def main(argv: list[str]) -> int:

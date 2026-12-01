@@ -32,8 +32,6 @@ ob = sys.modules["config.agents.hooks.orca_board"]
 SCRIPT = Path(__file__).resolve().parent.parent / ".config" / "agents" / "hooks" / "orca-board.py"
 NOW = datetime(2026, 11, 27, 14, 5)
 
-# --- record builders (synthetic) ------------------------------------------ #
-
 
 def human(text):
     return {"type": "user", "message": {"content": text}, "turnOrigin": "human"}
@@ -79,9 +77,6 @@ def agent_item(turn_id, phase, text):
 def write_jsonl(path: Path, records) -> Path:
     path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
     return path
-
-
-# --- 記録の読み出し --------------------------------------------------------- #
 
 
 def test_read_records_stops_at_length_and_drops_partial_lines(tmp_path):
@@ -161,9 +156,6 @@ def test_codex_title_last_matching_line(tmp_path):
     assert _codex_title(tmp_path / "none.jsonl", "s1") == ""
 
 
-# --- 指示文と 1 行 ----------------------------------------------------------- #
-
-
 def test_normalize_collapses_controls():
     assert _normalize("  a\nb\t\tc\x07d\u2028e  ") == "a b c d e"
 
@@ -203,9 +195,6 @@ def test_compose_comment_rejects_invalid(result):
     assert _compose_comment(result, NOW) is None
 
 
-# --- hook の入口 ------------------------------------------------------------ #
-
-
 @pytest.fixture
 def env(tmp_path):
     return {
@@ -240,9 +229,7 @@ class TestTargetAgent:
         env["CLAUDE_CODE_ENTRYPOINT"] = entry
         assert _target_agent({"transcript_path": str(claude_transcript)}, env) is None
 
-    def test_missing_worktree_id_or_transcript(self, env, claude_transcript, tmp_path):
-        assert _target_agent({"transcript_path": str(tmp_path / "nope")}, env) is None
-        assert _target_agent({}, env) is None
+    def test_missing_worktree_id(self, env, claude_transcript):
         del env["ORCA_WORKTREE_ID"]
         assert _target_agent({"transcript_path": str(claude_transcript)}, env) is None
 
@@ -298,7 +285,6 @@ def test_hook_passes_snapshot_on_stdin(env, claude_transcript, spawned):
 def test_hook_skips_non_target(env, claude_transcript, spawned):
     env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
     _run_hook(stop_input(claude_transcript), env)
-    _run_hook("[1]", env)
     assert spawned == []
 
 
@@ -307,8 +293,6 @@ def test_main_prints_nothing_and_returns_zero(monkeypatch, capsys):
     assert ob.main([]) == 0
     assert capsys.readouterr().out == ""
 
-
-# --- 裏の処理 ---------------------------------------------------------------- #
 
 SEP = "\x1f"
 MODEL_OUT = {"column": "in-review", "done": "設計書を作成", "waiting": "設計書の確認"}
@@ -404,7 +388,7 @@ def test_worker_writes_board_for_codex(fake_bin, tmp_path, env):
         assert flag in args
     disabled = {args[i + 1] for i, a in enumerate(args) if a == "--disable"}
     assert disabled == {"hooks", "shell_tool", "unified_exec", "view_image"}
-    assert not Path(args[args.index("-C") + 1]).exists()
+    assert not Path(args[args.index("-o") + 1]).parent.exists()
     assert len(board_writes(fake_bin)) == 1
 
 
