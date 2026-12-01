@@ -176,8 +176,9 @@ def test_compose_comment_formats_and_clips():
     assert line == f"11/27 14:05 済: a b{'あ' * 37} / 待ち: 設計書の確認"
 
 
-def test_compose_comment_completed_forces_nashi():
-    result = {"column": "completed", "done": "マージ済み", "waiting": "最終確認"}
+@pytest.mark.parametrize("waiting", ["最終確認", ""])
+def test_compose_comment_completed_forces_nashi(waiting):
+    result = {"column": "completed", "done": "マージ済み", "waiting": waiting}
     assert _compose_comment(result, NOW)[1].endswith("待ち: なし")
 
 
@@ -187,7 +188,7 @@ def test_compose_comment_completed_forces_nashi():
         None,
         {"column": "todo", "done": "a", "waiting": "b"},
         {"column": "in-review", "done": " \n ", "waiting": "b"},
-        {"column": "completed", "done": "a", "waiting": ""},
+        {"column": "in-progress", "done": "a", "waiting": ""},
         {"column": "in-review", "done": 1, "waiting": "b"},
     ],
 )
