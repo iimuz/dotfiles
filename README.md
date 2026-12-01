@@ -16,6 +16,10 @@ aarch64 では、再取得や再生成ができるキャッシュを `cleanup_aa
       Mac は ssh で LocalForward を張ってから `orca-ide pair --address 127.0.0.1` です。
 - Android/Termux: `bash setup_termux.sh`
 
+Codex の Stop hook は setup では入れません。
+`.config/codex/hooks.json` の group を `~/.codex/hooks.json` の `hooks.Stop` の末尾に写し、Codex の `/hooks` で信頼します。
+前に入れると、Orca の hook の信頼が外れます。
+
 ### Claude Code 用 playwright-cli
 
 Claude Code の同梱スキル `playwright-cli` は `setup_*.sh` 実行時に

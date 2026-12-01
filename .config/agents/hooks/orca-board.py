@@ -6,14 +6,11 @@ orca-board.py           Claude Code と Codex の Stop hook。対象のセッシ
 orca-board.py --worker  標準入力のジョブから要約を作り、board に書く。
                         要約は hook の timeout より長くかかるので、裏で動かす。
 
-Codex の ~/.codex/hooks.json は Orca が書き換えるので dotfiles では持たない。
-.config/claude/settings.json と同じ group を hooks.Stop の末尾に手で足し、/hooks で信頼する。
-Orca の group より前に足すと、Orca の group の信頼が外れる。
-
 Codex が対話かは記録の先頭行で見分けるので、対話で始めた記録を codex exec resume で
 再開すると、board を書く。
 """
 
+# hook は PATH の python3 で動き、macOS の /usr/bin/python3 (3.9) は X | None の注釈を評価できない
 from __future__ import annotations
 
 import contextlib
@@ -32,8 +29,12 @@ from pathlib import Path
 
 MODEL_TIMEOUT_SEC = 60
 ORCA_TIMEOUT_SEC = 15
-COLUMNS = ("in-review", "in-progress", "completed")
-WORKER_PREFIX = "You are working inside Orca, a multi-agent IDE. You are a dispatched worker."
+BOARD_COLUMNS = ("in-review", "in-progress", "completed")
+# Orca が dispatch した worker に送る、最初の依頼の書き出し
+ORCA_WORKER_PROMPT_HEAD = (
+    "You are working inside Orca, a multi-agent IDE. You are a dispatched worker."
+)
+# Orca が打ち込む orchestration の通知で、Codex の記録には人の依頼と同じ形で残る
 ORCHESTRATION_RE = re.compile(r"^You have \d+ orchestration message")
 REQUEST_HEAD = 1000
 RESPONSE_TAIL = 1500
@@ -43,7 +44,7 @@ FIELD_MAX = 40
 RESULT_SCHEMA = {
     "type": "object",
     "properties": {
-        "column": {"type": "string", "enum": list(COLUMNS)},
+        "column": {"type": "string", "enum": list(BOARD_COLUMNS)},
         "done": {"type": "string"},
         "waiting": {"type": "string"},
     },
@@ -54,12 +55,9 @@ RESULT_SCHEMA = {
 
 @dataclass(frozen=True)
 class Excerpt:
-    requests: tuple[str, ...]  # 古い順、最大 2 つ、切った後
-    responses: tuple[str, ...]  # 古い順、最大 3 つ、切った後
+    requests: tuple[str, ...]  # 古い順に最大 2 つ。それぞれ先頭の REQUEST_HEAD 字だけ
+    responses: tuple[str, ...]  # 古い順に最大 3 つ。それぞれ末尾の RESPONSE_TAIL 字だけ
     title: str
-
-
-# --- 記録の読み出し --------------------------------------------------------- #
 
 
 def normalize(text: str) -> str:
@@ -177,8 +175,6 @@ def codex_title(index_path: Path, session_id: str) -> str:
     return title
 
 
-# --- 指示文と 1 行の組み立て ------------------------------------------------- #
-
 # str.format の置き場なので、{prev_comment} などのほかに波括弧を含めない
 PROMPT_TEMPLATE = """\
 あなたは、Orca の board に、worktree ごとの作業の状態を書く係である。
@@ -223,7 +219,7 @@ def compose_comment(result: object, now: datetime) -> tuple[str, str] | None:
     if not isinstance(result, dict):
         return None
     column, done, waiting = result.get("column"), result.get("done"), result.get("waiting")
-    if column not in COLUMNS or not isinstance(done, str) or not isinstance(waiting, str):
+    if column not in BOARD_COLUMNS or not isinstance(done, str) or not isinstance(waiting, str):
         return None
     done = normalize(done)[:FIELD_MAX]
     waiting = normalize(waiting)[:FIELD_MAX]
@@ -232,9 +228,6 @@ def compose_comment(result: object, now: datetime) -> tuple[str, str] | None:
     if column == "completed":
         waiting = "なし"
     return column, f"{now:%m/%d %H:%M} 済: {done} / 待ち: {waiting}"
-
-
-# --- hook の入口 ------------------------------------------------------------ #
 
 
 def _first_codex_request(path: str) -> str:
@@ -261,7 +254,7 @@ def target_agent(payload: dict, env: Mapping[str, str]) -> str | None:
     # Codex の中の下請けは source が文字列でなく、Orca の worker は最初の依頼の書き出しで分かる
     if meta.get("originator") != "codex-tui" or meta.get("source") not in ("cli", "vscode"):
         return None
-    if _first_codex_request(path).lstrip().startswith(WORKER_PREFIX):
+    if _first_codex_request(path).lstrip().startswith(ORCA_WORKER_PROMPT_HEAD):
         return None
     return "codex"
 
@@ -298,9 +291,6 @@ def run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
     # 返答を含むので、ほかのユーザーが ps で読める引数ではなく標準入力で渡す
     proc.stdin.write(json.dumps(job).encode("utf-8"))
     proc.stdin.close()
-
-
-# --- 裏の処理 ---------------------------------------------------------------- #
 
 
 def _run(

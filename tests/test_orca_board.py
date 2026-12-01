@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from config.agents.hooks.orca_board import (
-    WORKER_PREFIX,
+    ORCA_WORKER_PROMPT_HEAD,
     Excerpt,
     build_prompt,
     codex_title,
@@ -265,7 +265,9 @@ class TestTargetAgent:
         assert target_agent({"transcript_path": str(p)}, env) is None
 
     def test_codex_orca_worker_is_not_target(self, env, tmp_path):
-        p = codex_transcript(tmp_path, ("You have 1 orchestration message", WORKER_PREFIX + " ..."))
+        p = codex_transcript(
+            tmp_path, ("You have 1 orchestration message", ORCA_WORKER_PROMPT_HEAD + " ...")
+        )
         assert target_agent({"transcript_path": str(p)}, env) is None
 
 
