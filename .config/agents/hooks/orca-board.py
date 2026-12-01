@@ -1,33 +1,35 @@
 #!/usr/bin/env python3
-"""Write an Orca worktree's board column and a one-line progress note on Stop.
+"""Stop のたびに、Orca の worktree の board へ列と進み具合の 1 行を書く。
 
-On the ``Stop`` of an interactive Claude Code or Codex session in an Orca tab, a
-small model (Haiku for Claude, ``gpt-6-luna`` for Codex) picks the board column
-and writes ``MM/DD HH:MM 済: ... / 待ち: ...`` as the worktree comment. Runs
-without ``ORCA_WORKTREE_ID``, non-interactive runs (``claude -p``, ``codex exec``)
-and Orca workers do nothing. The hook only decides and starts ``--worker`` (job
-JSON on stdin), which calls the model and ``orca`` (``orca-ide`` if ``orca`` is
-not on PATH) in the background.
+Orca のタブで人と対話する Claude Code と Codex のセッションの ``Stop`` で、
+小さなモデル (Claude は Haiku、Codex は ``gpt-6-luna``) に列を選ばせ、
+``MM/DD HH:MM 済: ... / 待ち: ...`` を worktree のコメントに書く。
+``ORCA_WORKTREE_ID`` の無い実行、対話でない実行 (``claude -p``、``codex exec``)、
+Orca の worker では何もしない。
+hook は対象かを決めて ``--worker`` を起こすだけで、ジョブの JSON は標準入力で渡す。
+モデルと ``orca`` (PATH に無ければ ``orca-ide``) は、裏の処理が呼ぶ。
 
-Install:
-    Claude Code: ``.config/claude/settings.json`` already has the Stop hook. If the
-    hard link to ``~/.claude/settings.json`` is broken, copy the group by hand.
-    Codex: append this group to the end of ``hooks.Stop`` in ``~/.codex/hooks.json``
-    (inserting it before Orca's groups shifts their trust keys), then trust it in
-    ``/hooks``. Re-trust only when the group changes, not when this script does::
+導入:
+    Claude Code: ``.config/claude/settings.json`` に Stop hook が入っている。
+    ``~/.claude/settings.json`` への hard link が切れていたら、group を手で写す。
+    Codex: 次の group を ``~/.codex/hooks.json`` の ``hooks.Stop`` の末尾に足し、
+    ``/hooks`` で信頼する。Orca の group より前に差し込むと、その信頼の鍵がずれる。
+    信頼し直すのは group を変えたときだけで、このスクリプトを直しても要らない::
 
         {"hooks": [{"type": "command",
                     "command": "\"$HOME/.config/agents/hooks/orca-board.py\"",
                     "timeout": 10}]}
 
-Check, for Claude Code and Codex separately: after a reply in an Orca tab the
-board shows a new line a few seconds later, and ``claude -p ok`` / ``codex exec ok``
-run inside the tab leave it unchanged. Why a run wrote nothing:
-``${XDG_STATE_HOME:-~/.local/state}/orca-board/last-error.log``.
+確かめ方 (Claude Code と Codex で別々に):
+    Orca のタブで返答が終わると、数秒後に board に新しい 1 行が出る。
+    タブの中で ``claude -p ok`` と ``codex exec ok`` を流しても、board は変わらない。
+    書かなかった理由は ``${XDG_STATE_HOME:-~/.local/state}/orca-board/last-error.log``
+    にある。
 
-Constraints: Codex interactivity is judged from the transcript's first line, so an
-interactive transcript resumed with ``codex exec resume`` still writes the board.
-The summarizing Codex reads ``~/.codex/AGENTS.md``.
+制約:
+    Codex が対話かは記録の先頭行で見分けるので、対話で始めた記録を
+    ``codex exec resume`` で再開すると、board を書く。
+    要約する Codex は ``~/.codex/AGENTS.md`` を読む。
 """
 
 from __future__ import annotations
