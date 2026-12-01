@@ -10,7 +10,6 @@ Codex が対話かは記録の先頭行で見分けるので、対話で始め�
 再開すると、board を書く。
 """
 
-# hook は PATH の python3 で動き、macOS の /usr/bin/python3 (3.9) は X | None の注釈を評価できない
 from __future__ import annotations
 
 import contextlib
