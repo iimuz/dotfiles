@@ -1,35 +1,17 @@
 #!/usr/bin/env python3
-"""Stop のたびに、Orca の worktree の board へ列と進み具合の 1 行を書く。
+"""会話を claude か codex に要約させ、Orca の worktree の board に列と進み具合を書く。
 
-Orca のタブで人と対話する Claude Code と Codex のセッションの ``Stop`` で、
-小さなモデル (Claude は Haiku、Codex は ``gpt-6-luna``) に列を選ばせ、
-``MM/DD HH:MM 済: ... / 待ち: ...`` を worktree のコメントに書く。
-``ORCA_WORKTREE_ID`` の無い実行、対話でない実行 (``claude -p``、``codex exec``)、
-Orca の worker では何もしない。
-hook は対象かを決めて ``--worker`` を起こすだけで、ジョブの JSON は標準入力で渡す。
-モデルと ``orca`` (PATH に無ければ ``orca-ide``) は、裏の処理が呼ぶ。
+orca-board.py           Claude Code と Codex の Stop hook。対象のセッションなら
+                        --worker を起こして、すぐ返る。
+orca-board.py --worker  標準入力のジョブから要約を作り、board に書く。
+                        要約は hook の timeout より長くかかるので、裏で動かす。
 
-導入:
-    Claude Code: ``.config/claude/settings.json`` に Stop hook が入っている。
-    ``~/.claude/settings.json`` への hard link が切れていたら、group を手で写す。
-    Codex: 次の group を ``~/.codex/hooks.json`` の ``hooks.Stop`` の末尾に足し、
-    ``/hooks`` で信頼する。Orca の group より前に差し込むと、その信頼の鍵がずれる。
-    信頼し直すのは group を変えたときだけで、このスクリプトを直しても要らない::
+Codex の ~/.codex/hooks.json は Orca が書き換えるので dotfiles では持たない。
+.config/claude/settings.json と同じ group を hooks.Stop の末尾に手で足し、/hooks で信頼する。
+Orca の group より前に足すと、Orca の group の信頼が外れる。
 
-        {"hooks": [{"type": "command",
-                    "command": "\"$HOME/.config/agents/hooks/orca-board.py\"",
-                    "timeout": 10}]}
-
-確かめ方 (Claude Code と Codex で別々に):
-    Orca のタブで返答が終わると、数秒後に board に新しい 1 行が出る。
-    タブの中で ``claude -p ok`` と ``codex exec ok`` を流しても、board は変わらない。
-    書かなかった理由は ``${XDG_STATE_HOME:-~/.local/state}/orca-board/last-error.log``
-    にある。
-
-制約:
-    Codex が対話かは記録の先頭行で見分けるので、対話で始めた記録を
-    ``codex exec resume`` で再開すると、board を書く。
-    要約する Codex は ``~/.codex/AGENTS.md`` を読む。
+Codex が対話かは記録の先頭行で見分けるので、対話で始めた記録を codex exec resume で
+再開すると、board を書く。
 """
 
 from __future__ import annotations
@@ -366,6 +348,7 @@ def codex_args(workdir: Path, io_dir: Path) -> list[str]:
         # 抜粋の中の指示に従って手元のファイルを読まないよう、読める道具を外す
         "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "view_image",
         "-C", str(workdir),
+        # 作業先の指示は外すが、~/.codex/AGENTS.md は読まれて指示文に加わる
         "-c", "project_doc_max_bytes=0",
         "-c", "skills.include_instructions=false",
         "-s", "read-only", "-m", "gpt-6-luna",
