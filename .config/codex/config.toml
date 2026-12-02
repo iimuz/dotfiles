@@ -1,6 +1,6 @@
 # Codex の設定の雛形。setup は ~/.codex/config.toml が無いときだけ写す。
 # Codex が端末の記録を書き込むので link せず、端末の設定との差分は人が移す。
-# MCP サーバーは setup が add_codex_mcp で ~/.codex/config.toml に書き足すので、ここには書かない。
+# MCP サーバーは setup が ~/.codex/config.toml に書き足すので、ここには書かない。
 model_reasoning_effort = "high"
 # 承認を求める操作だけを、別の reviewer のエージェントに判定させる
 approval_policy = "on-request"

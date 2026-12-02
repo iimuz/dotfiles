@@ -98,13 +98,12 @@ function add_claude_mcp() {
 # rerank を使う検索は既定の 60 秒を超えるので、timeout を延ばす。
 CODEX_QMD_MCP_TOML=$'url = "http://localhost:8181/mcp"\ntool_timeout_sec = 180'
 
-# Register an MCP server in ~/.codex/config.toml unless Codex already knows it.
+# Codex が知らない MCP サーバーだけを ~/.codex/config.toml に登録する。
 # Usage: add_codex_mcp <name> <toml_body>
-# `codex mcp add` cannot pass tool_timeout_sec and overwrites an already registered name,
-# so the block is appended to the end of the file instead. Registration is detected by the
-# exit code of `codex mcp get`. CODEX_HOME is pinned because the file written is always
-# $HOME/.codex/config.toml. When nothing can be appended safely, the reason goes to stderr
-# and the function still returns 0 so that setup under `set -e` continues.
+# `codex mcp add` は tool_timeout_sec を渡せず、登録済みの名前を上書きするので、ブロックを
+# ファイルの末尾に書き足す。登録の有無は `codex mcp get` の終了コードで見る。書き込む先は常に
+# $HOME/.codex/config.toml なので、照会する CODEX_HOME もそこに固定する。安全に書き足せないときは
+# 理由を stderr に出し、`set -e` の setup が止まらないよう 0 で返す。
 function add_codex_mcp() {
   local -r name="$1"
   local -r body="$2"
@@ -127,14 +126,13 @@ function add_codex_mcp() {
     return 0
   fi
 
-  # Appending a table after an inline `mcp_servers = {...}` would redefine the key.
+  # インラインの `mcp_servers = {...}` の後ろに表を足すと、キーの再定義で設定全体が読めなくなる。
   if [ -e "$cfg" ] && grep -qE '^[[:space:]]*mcp_servers[[:space:]]*=' "$cfg"; then
     echo "$cfg has an inline mcp_servers table; add $heading by hand" >&2
     return 0
   fi
 
-  # A symlink from an older setup points into the dotfiles template; appending through it
-  # would modify the managed file.
+  # symlink の先が dotfiles の雛形のとき、そのまま書き足すと管理下のファイルを書き換えてしまう。
   if [ -L "$cfg" ]; then
     tmp=$(mktemp "$HOME/.codex/config.toml.XXXXXX")
     cp "$cfg" "$tmp"
