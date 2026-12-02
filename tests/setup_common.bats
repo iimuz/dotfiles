@@ -293,7 +293,7 @@ STUB
 
 # --- add_codex_mcp ---
 
-# stub の codex: 呼ばれるたびに受け取った CODEX_HOME と引数を記録し、
+# stub の codex: 呼ばれるたびに引数を記録し、
 # mcp get / mcp list は指定の終了コードで、メッセージを出さずに終わる。
 make_codex_stub() {
   local -r get_status=$1
@@ -303,7 +303,7 @@ make_codex_stub() {
   codex_log="$BATS_TEST_TMPDIR/codex_args.log"
   cat >"$bin_dir/codex" <<STUB
 #!/bin/bash
-printf '%s|%s\n' "\${CODEX_HOME-unset}" "\$*" >>"$codex_log"
+printf '%s\n' "\$*" >>"$codex_log"
 case "\$1 \$2" in
   "mcp get") exit $get_status ;;
   "mcp list") exit $list_status ;;
@@ -338,7 +338,7 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [[ "$output" == *"add codex mcp: qmd"* ]]
   [[ "$output" == *"after add_codex_mcp"* ]]
   [ "$(cat "$cfg")" = $'model_reasoning_effort = "high"\n\n'"$EXPECTED_QMD_BLOCK" ]
-  [[ "$(sed -n 2p "$codex_log")" == *"|mcp list" ]]
+  [ "$(sed -n 2p "$codex_log")" = "mcp list" ]
 }
 
 @test "add_codex_mcp: leaves config.toml unchanged when already registered" {
@@ -350,7 +350,7 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [[ "$output" == *"already exist codex mcp: qmd"* ]]
   [ "$(cat "$cfg")" = 'a = 1' ]
   [ "$(wc -l <"$codex_log")" -eq 1 ]
-  [[ "$(cat "$codex_log")" == *"|mcp get qmd" ]]
+  [ "$(cat "$codex_log")" = "mcp get qmd" ]
 }
 
 @test "add_codex_mcp: does not append when the config cannot be loaded" {
@@ -361,42 +361,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [ "$status" -eq 0 ]
   [[ "$output" == *"after add_codex_mcp"* ]]
   [ "$(cat "$cfg")" = 'a = 1' ]
-  [[ "$stderr" == *"[mcp_servers.qmd]"* ]]
-}
-
-@test "add_codex_mcp: replaces a symlinked config with a regular file before appending" {
-  make_codex_stub 1 0
-  mkdir -p "$HOME/.codex"
-  printf 'a = 1\n' >"$BATS_TEST_TMPDIR/template.toml"
-  ln -s "$BATS_TEST_TMPDIR/template.toml" "$cfg"
-  run_add_codex_mcp
-  [ "$status" -eq 0 ]
-  [ ! -L "$cfg" ]
-  [ "$(cat "$cfg")" = $'a = 1\n\n'"$EXPECTED_QMD_BLOCK" ]
-  [ "$(cat "$BATS_TEST_TMPDIR/template.toml")" = 'a = 1' ]
-}
-
-@test "add_codex_mcp: keeps a symlinked config when already registered" {
-  make_codex_stub 0 0
-  mkdir -p "$HOME/.codex"
-  printf 'a = 1\n' >"$BATS_TEST_TMPDIR/template.toml"
-  ln -s "$BATS_TEST_TMPDIR/template.toml" "$cfg"
-  run_add_codex_mcp
-  [ "$status" -eq 0 ]
-  [ -L "$cfg" ]
-  [ "$(readlink "$cfg")" = "$BATS_TEST_TMPDIR/template.toml" ]
-  [ "$(cat "$BATS_TEST_TMPDIR/template.toml")" = 'a = 1' ]
-}
-
-@test "add_codex_mcp: leaves a dangling symlink alone" {
-  make_codex_stub 1 0
-  mkdir -p "$HOME/.codex"
-  ln -s "$BATS_TEST_TMPDIR/missing.toml" "$cfg"
-  run_add_codex_mcp
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"after add_codex_mcp"* ]]
-  [ -L "$cfg" ]
-  [ ! -e "$BATS_TEST_TMPDIR/missing.toml" ]
   [[ "$stderr" == *"[mcp_servers.qmd]"* ]]
 }
 
@@ -411,18 +375,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [[ "$stderr" == *"[mcp_servers.qmd]"* ]]
 }
 
-@test "add_codex_mcp: queries codex with CODEX_HOME set to HOME/.codex" {
-  make_codex_stub 1 0
-  mkdir -p "$HOME/.codex"
-  : >"$cfg"
-  export CODEX_HOME="$BATS_TEST_TMPDIR/other"
-  run_add_codex_mcp
-  [ "$status" -eq 0 ]
-  while IFS= read -r line; do
-    [[ "$line" == "$HOME/.codex|"* ]]
-  done <"$codex_log"
-}
-
 @test "add_codex_mcp: appends after a file without a trailing newline" {
   make_codex_stub 1 0
   mkdir -p "$HOME/.codex"
@@ -430,14 +382,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   run_add_codex_mcp
   [ "$status" -eq 0 ]
   [ "$(cat "$cfg")" = $'a = 1\n\n'"$EXPECTED_QMD_BLOCK" ]
-}
-
-@test "add_codex_mcp: creates config.toml when it is missing" {
-  make_codex_stub 1 0
-  run_add_codex_mcp
-  [ "$status" -eq 0 ]
-  [ -f "$cfg" ]
-  [ "$(cat "$cfg")" = $'\n'"$EXPECTED_QMD_BLOCK" ]
 }
 
 # --- sync_skill_links ---

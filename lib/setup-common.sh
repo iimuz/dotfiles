@@ -101,28 +101,22 @@ CODEX_QMD_MCP_TOML=$'url = "http://localhost:8181/mcp"\ntool_timeout_sec = 180'
 # Codex が知らない MCP サーバーだけを ~/.codex/config.toml に登録する。
 # Usage: add_codex_mcp <name> <toml_body>
 # `codex mcp add` は tool_timeout_sec を渡せず、登録済みの名前を上書きするので、ブロックを
-# ファイルの末尾に書き足す。登録の有無は `codex mcp get` の終了コードで見る。書き込む先は常に
-# $HOME/.codex/config.toml なので、照会する CODEX_HOME もそこに固定する。安全に書き足せないときは
-# 理由を stderr に出し、`set -e` の setup が止まらないよう 0 で返す。
+# ファイルの末尾に書き足す。get は未登録でも設定が読めなくても失敗するので、list で読めることを
+# 確かめてから書き足す。安全に書き足せないときは理由を stderr に出し、`set -e` の setup が
+# 止まらないよう 0 で返す。
 function add_codex_mcp() {
   local -r name="$1"
   local -r body="$2"
   local -r cfg="$HOME/.codex/config.toml"
   local -r heading="[mcp_servers.${name}]"
-  local tmp
 
-  if CODEX_HOME="$HOME/.codex" codex mcp get "$name" >/dev/null 2>&1; then
+  if codex mcp get "$name" >/dev/null 2>&1; then
     echo "already exist codex mcp: $name"
     return 0
   fi
 
-  if ! CODEX_HOME="$HOME/.codex" codex mcp list >/dev/null 2>&1; then
+  if ! codex mcp list >/dev/null 2>&1; then
     echo "codex config cannot be loaded; add $heading to $cfg by hand" >&2
-    return 0
-  fi
-
-  if [ -L "$cfg" ] && [ ! -e "$cfg" ]; then
-    echo "$cfg is a dangling symlink; add $heading by hand" >&2
     return 0
   fi
 
@@ -132,14 +126,6 @@ function add_codex_mcp() {
     return 0
   fi
 
-  # symlink の先が dotfiles の雛形のとき、そのまま書き足すと管理下のファイルを書き換えてしまう。
-  if [ -L "$cfg" ]; then
-    tmp=$(mktemp "$HOME/.codex/config.toml.XXXXXX")
-    cp "$cfg" "$tmp"
-    mv -f "$tmp" "$cfg"
-  fi
-
-  mkdir -p "$HOME/.codex"
   echo "add codex mcp: $name"
   if [ -s "$cfg" ] && [ -n "$(tail -c 1 "$cfg")" ]; then
     printf '\n' >>"$cfg"
