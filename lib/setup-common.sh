@@ -95,6 +95,44 @@ function add_claude_mcp() {
   claude mcp add-json --scope user "$name" "$json"
 }
 
+# rerank を使う検索は既定の 60 秒を超えるので、timeout を延ばす。
+CODEX_QMD_MCP_TOML=$'url = "http://localhost:8181/mcp"\ntool_timeout_sec = 180'
+
+# Codex が知らない MCP サーバーだけを ~/.codex/config.toml に登録する。
+# Usage: add_codex_mcp <name> <toml_body>
+# `codex mcp add` は tool_timeout_sec を渡せず、登録済みの名前を上書きするので、ブロックを
+# ファイルの末尾に書き足す。get は未登録でも設定が読めなくても失敗するので、list で読めることを
+# 確かめてから書き足す。安全に書き足せないときは理由を stderr に出し、`set -e` の setup が
+# 止まらないよう 0 で返す。
+function add_codex_mcp() {
+  local -r name="$1"
+  local -r body="$2"
+  local -r cfg="$HOME/.codex/config.toml"
+  local -r heading="[mcp_servers.${name}]"
+
+  if codex mcp get "$name" >/dev/null 2>&1; then
+    echo "already exist codex mcp: $name"
+    return 0
+  fi
+
+  if ! codex mcp list >/dev/null 2>&1; then
+    echo "codex config cannot be loaded; add $heading to $cfg by hand" >&2
+    return 0
+  fi
+
+  # インラインの `mcp_servers = {...}` の後ろに表を足すと、キーの再定義で設定全体が読めなくなる。
+  if [ -e "$cfg" ] && grep -qE '^[[:space:]]*mcp_servers[[:space:]]*=' "$cfg"; then
+    echo "$cfg has an inline mcp_servers table; add $heading by hand" >&2
+    return 0
+  fi
+
+  echo "add codex mcp: $name"
+  if [ -s "$cfg" ] && [ -n "$(tail -c 1 "$cfg")" ]; then
+    printf '\n' >>"$cfg"
+  fi
+  printf '\n%s\n%s\n' "$heading" "$body" >>"$cfg"
+}
+
 # 1 つの張り先ディレクトリを、一覧の skill だけを skill 単位の symlink で張った状態にする。
 # Usage: sync_skill_links <checkout_dir> <src_dir> <dst_dir> [<name>...]
 # 片づけで消すのは checkout の中を指す symlink だけで、Orca や playwright-cli など

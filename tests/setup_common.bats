@@ -2,6 +2,8 @@
 
 # Tests for lib/setup-common.sh shared helper functions.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   # git hook の下では、これらが外側のリポジトリを指して一時リポジトリの判定を変える。
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
@@ -287,6 +289,99 @@ STUB
   local expected
   expected=$(printf '%s\n' mcp get qmd)
   [ "$(cat "$args_log")" = "$expected" ]
+}
+
+# --- add_codex_mcp ---
+
+# stub の codex: 呼ばれるたびに引数を記録し、
+# mcp get / mcp list は指定の終了コードで、メッセージを出さずに終わる。
+make_codex_stub() {
+  local -r get_status=$1
+  local -r list_status=$2
+  local bin_dir="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$bin_dir"
+  codex_log="$BATS_TEST_TMPDIR/codex_args.log"
+  cat >"$bin_dir/codex" <<STUB
+#!/bin/bash
+printf '%s\n' "\$*" >>"$codex_log"
+case "\$1 \$2" in
+  "mcp get") exit $get_status ;;
+  "mcp list") exit $list_status ;;
+esac
+exit 0
+STUB
+  chmod +x "$bin_dir/codex"
+  PATH="$bin_dir:$PATH"
+  HOME="$BATS_TEST_TMPDIR/home"
+  cfg="$HOME/.codex/config.toml"
+}
+
+# setup と同じ shell option で呼び、後ろの行まで進むことも出力で確かめられるようにする。
+run_add_codex_mcp() {
+  run --separate-stderr bash -c \
+    'set -eu -o pipefail; . "$1"; add_codex_mcp qmd "$CODEX_QMD_MCP_TOML"; echo "after add_codex_mcp"' \
+    _ "$BATS_TEST_DIRNAME/../lib/setup-common.sh"
+}
+
+EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_timeout_sec = 180'
+
+@test "add_codex_mcp: CODEX_QMD_MCP_TOML holds the qmd url and timeout" {
+  [ "$CODEX_QMD_MCP_TOML" = $'url = "http://localhost:8181/mcp"\ntool_timeout_sec = 180' ]
+}
+
+@test "add_codex_mcp: appends the block when get fails and list succeeds" {
+  make_codex_stub 1 0
+  mkdir -p "$HOME/.codex"
+  printf 'model_reasoning_effort = "high"\n' >"$cfg"
+  run_add_codex_mcp
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"add codex mcp: qmd"* ]]
+  [[ "$output" == *"after add_codex_mcp"* ]]
+  [ "$(cat "$cfg")" = $'model_reasoning_effort = "high"\n\n'"$EXPECTED_QMD_BLOCK" ]
+  [ "$(sed -n 2p "$codex_log")" = "mcp list" ]
+}
+
+@test "add_codex_mcp: leaves config.toml unchanged when already registered" {
+  make_codex_stub 0 0
+  mkdir -p "$HOME/.codex"
+  printf 'a = 1\n' >"$cfg"
+  run_add_codex_mcp
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already exist codex mcp: qmd"* ]]
+  [ "$(cat "$cfg")" = 'a = 1' ]
+  [ "$(wc -l <"$codex_log")" -eq 1 ]
+  [ "$(cat "$codex_log")" = "mcp get qmd" ]
+}
+
+@test "add_codex_mcp: does not append when the config cannot be loaded" {
+  make_codex_stub 1 1
+  mkdir -p "$HOME/.codex"
+  printf 'a = 1\n' >"$cfg"
+  run_add_codex_mcp
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"after add_codex_mcp"* ]]
+  [ "$(cat "$cfg")" = 'a = 1' ]
+  [[ "$stderr" == *"[mcp_servers.qmd]"* ]]
+}
+
+@test "add_codex_mcp: does not append after an inline mcp_servers table" {
+  make_codex_stub 1 0
+  mkdir -p "$HOME/.codex"
+  printf 'mcp_servers = {}\n' >"$cfg"
+  run_add_codex_mcp
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"after add_codex_mcp"* ]]
+  [ "$(cat "$cfg")" = 'mcp_servers = {}' ]
+  [[ "$stderr" == *"[mcp_servers.qmd]"* ]]
+}
+
+@test "add_codex_mcp: appends after a file without a trailing newline" {
+  make_codex_stub 1 0
+  mkdir -p "$HOME/.codex"
+  printf 'a = 1' >"$cfg"
+  run_add_codex_mcp
+  [ "$status" -eq 0 ]
+  [ "$(cat "$cfg")" = $'a = 1\n\n'"$EXPECTED_QMD_BLOCK" ]
 }
 
 # --- sync_skill_links ---
