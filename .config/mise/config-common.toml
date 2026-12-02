@@ -55,6 +55,9 @@ activate_aggressive = true
 experimental = true
 # サプライチェーン対策として公開直後のバージョンは採用しない
 minimum_release_age = "3d"
+# bash の shim は、shim から fallback したシェルの exec bash を mise が再帰と誤検出して失敗させる。
+# また shim が PATH を組み直すため、bats が先頭に足した libexec が消えて bats が動かない
+shims.exclude = ["bash", "bashbug"]
 
 [settings.pipx]
 uvx = true
