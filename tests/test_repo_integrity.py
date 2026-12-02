@@ -221,20 +221,6 @@ def _settings_script_references() -> list[str]:
     ]
 
 
-_CODEX_LINKS = [
-    'create_symlink "$SCRIPT_DIR/.config/codex/codex.sh" "$HOME/.config/codex/codex.sh"',
-    'create_symlink "$SCRIPT_DIR/.config/codex/agent-codex" "$HOME/.local/bin/agent-codex"',
-]
-
-
-@pytest.mark.parametrize("script", ["setup_mac.sh", "setup_aarch64.sh"])
-@pytest.mark.parametrize("expected", _CODEX_LINKS)
-def test_setup_links_agent_codex_without_codex(script: str, expected: str) -> None:
-    """The setup scripts link agent-codex at top level, even when codex is not yet on PATH."""
-    lines = (_REPO_ROOT / script).read_text(encoding="utf-8").splitlines()
-    assert expected in lines, f"{script} does not run at top level: {expected}"
-
-
 @pytest.mark.parametrize("script", ["setup_mac.sh", "setup_aarch64.sh"])
 @pytest.mark.parametrize("home_prefix, repo_prefix", list(_HOME_LINKS.items()))
 def test_setup_creates_home_links(script: str, home_prefix: str, repo_prefix: str) -> None:

@@ -1,9 +1,9 @@
 #!/usr/bin/env bats
 
-# Tests for the agent-codex function in .config/codex/codex.sh and its launcher (.config/codex/agent-codex).
+# Tests for the agent-codex function in .config/codex/codex.sh and its launcher (.config/codex/agent-codex.sh).
 
 CODEX_SH="$BATS_TEST_DIRNAME/../.config/codex/codex.sh"
-LAUNCHER="$BATS_TEST_DIRNAME/../.config/codex/agent-codex"
+LAUNCHER="$BATS_TEST_DIRNAME/../.config/codex/agent-codex.sh"
 
 setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX

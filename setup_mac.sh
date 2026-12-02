@@ -67,10 +67,9 @@ if type claude >/dev/null 2>&1; then
   fi
 fi
 # === codex
-# setup の時点で mise の有効化前などで codex が PATH に無くても、チャット形式から起動できるよう検出条件の外で張る。
-create_symlink "$SCRIPT_DIR/.config/codex/codex.sh" "$HOME/.config/codex/codex.sh"
-create_symlink "$SCRIPT_DIR/.config/codex/agent-codex" "$HOME/.local/bin/agent-codex"
 if type codex >/dev/null 2>&1; then
+  create_symlink "$SCRIPT_DIR/.config/codex/codex.sh" "$HOME/.config/codex/codex.sh"
+  create_symlink "$SCRIPT_DIR/.config/codex/agent-codex.sh" "$HOME/.local/bin/agent-codex"
   create_symlink "$SCRIPT_DIR/.config/agents/AGENTS.md" "$HOME/.codex/AGENTS.md"
   create_copy "$SCRIPT_DIR/.config/codex/config.toml" "$HOME/.codex/config.toml"
   # symlink の .rules は Codex が読まないので写す
