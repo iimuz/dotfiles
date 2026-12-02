@@ -382,6 +382,7 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   printf 'a = 1\n' >"$BATS_TEST_TMPDIR/template.toml"
   ln -s "$BATS_TEST_TMPDIR/template.toml" "$cfg"
   run_add_codex_mcp
+  [ "$status" -eq 0 ]
   [ -L "$cfg" ]
   [ "$(readlink "$cfg")" = "$BATS_TEST_TMPDIR/template.toml" ]
   [ "$(cat "$BATS_TEST_TMPDIR/template.toml")" = 'a = 1' ]
@@ -416,6 +417,7 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   : >"$cfg"
   export CODEX_HOME="$BATS_TEST_TMPDIR/other"
   run_add_codex_mcp
+  [ "$status" -eq 0 ]
   while IFS= read -r line; do
     [[ "$line" == "$HOME/.codex|"* ]]
   done <"$codex_log"
@@ -426,6 +428,7 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   mkdir -p "$HOME/.codex"
   printf 'a = 1' >"$cfg"
   run_add_codex_mcp
+  [ "$status" -eq 0 ]
   [ "$(cat "$cfg")" = $'a = 1\n\n'"$EXPECTED_QMD_BLOCK" ]
 }
 
@@ -434,7 +437,7 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   run_add_codex_mcp
   [ "$status" -eq 0 ]
   [ -f "$cfg" ]
-  [ "$(sed '1{/^$/d}' "$cfg")" = "$EXPECTED_QMD_BLOCK" ]
+  [ "$(cat "$cfg")" = $'\n'"$EXPECTED_QMD_BLOCK" ]
 }
 
 # --- sync_skill_links ---
