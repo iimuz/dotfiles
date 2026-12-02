@@ -54,8 +54,8 @@ RESULT_SCHEMA = {
 
 @dataclass(frozen=True)
 class Excerpt:
-    requests: tuple[str, ...]  # 古い順に最大 2 つ。それぞれ先頭の REQUEST_HEAD 字だけ
-    responses: tuple[str, ...]  # 古い順に最大 3 つ。それぞれ末尾の RESPONSE_TAIL 字だけ
+    requests: tuple[str, ...]
+    responses: tuple[str, ...]
     title: str
 
 
@@ -295,7 +295,6 @@ def _run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
 def _run(
     args: list[str], *, timeout: float, stdin_text: str | None = None, cwd: Path | None = None
 ) -> str | None:
-    """終了コード 0 のときだけ標準出力を返す。"""
     try:
         proc = subprocess.run(
             args,
