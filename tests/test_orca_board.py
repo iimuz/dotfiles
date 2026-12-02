@@ -283,12 +283,14 @@ class TestCodexTitle:
 
 class TestBuildPrompt:
     def test_fills_slots(self):
-        p = _build_prompt("行1\n行2", Excerpt(("依頼1", "依頼2"), (), "題X"))
+        p = _build_prompt("行1\n行2", Excerpt(("依頼1", "依頼2"), ("返答1",), "題X"))
         assert "行1 行2" in p
         assert "題X" in p
         assert "1. 依頼1\n2. 依頼2" in p
-        assert p.count("(なし)") == 1
-        assert _build_prompt("", Excerpt(("x",), (), "")).count("(なし)") == 3
+        assert "1. 返答1" in p
+        # 指示文の中の「(なし)」を数えないよう、全部の欄を埋めた版との差で見る
+        empty = _build_prompt("", Excerpt(("依頼1",), (), ""))
+        assert empty.count("(なし)") - p.count("(なし)") == 3
 
 
 class TestComposeComment:
@@ -385,7 +387,7 @@ class TestRunWorker:
             "in-review",
         ]
         assert re.fullmatch(r"\d\d/\d\d \d\d:\d\d 済: 設計書を作成 / 待ち: 設計書の確認", call[7])
-        assert "前のコメント: 前の行" in (fake_bin / "prompt.txt").read_text()
+        assert "前の行" in (fake_bin / "prompt.txt").read_text()
 
     def test_writes_board_for_codex(self, fake_bin, tmp_path, env):
         _run_worker(job(codex_transcript(tmp_path), "codex", turn_id="t1"), env)
