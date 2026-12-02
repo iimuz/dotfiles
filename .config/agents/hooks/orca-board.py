@@ -13,6 +13,7 @@ Codex が対話かは記録の先頭行で見分けるので、対話で始め�
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -20,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -278,6 +280,7 @@ def _run_hook(stdin_text: str, env: Mapping[str, str]) -> None:
         "length": os.path.getsize(path),
         "session_id": payload.get("session_id") or "",
         "turn_id": payload.get("turn_id") or "",
+        "stop_ns": time.time_ns(),
         "last_assistant_message": (payload.get("last_assistant_message") or "")[-RESPONSE_TAIL:],
     }
     proc = subprocess.Popen(
@@ -370,11 +373,22 @@ def _write_board(cli: str, worktree_id: str, column: str, comment: str) -> bool:
     return _run(args, timeout=ORCA_TIMEOUT_SEC) is not None
 
 
+def _state_dir(env: Mapping[str, str]) -> Path:
+    return Path(env.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "orca-board"
+
+
 def _fail(env: Mapping[str, str], reason: str) -> None:
-    state = Path(env.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "orca-board"
+    state = _state_dir(env)
     with contextlib.suppress(OSError):
         state.mkdir(parents=True, exist_ok=True)
         (state / "last-error.log").write_text(f"{datetime.now():%m/%d %H:%M} {reason}\n")
+
+
+def _written_after(mark: Path, stop_ns: int) -> bool:
+    try:
+        return int(mark.read_text()) > stop_ns
+    except (OSError, ValueError):
+        return False
 
 
 def _run_worker(stdin_text: str, env: Mapping[str, str]) -> None:
@@ -407,8 +421,15 @@ def _run_worker(stdin_text: str, env: Mapping[str, str]) -> None:
     composed = _compose_comment(result, datetime.now())
     if composed is None:
         return _fail(env, "invalid-output")
+    # 要約にかかる時間はまちまちで、後の Stop の要約が先に書くことがあるので、古い要約で上書きしない
+    mark = _state_dir(env) / hashlib.sha256(job["worktree_id"].encode()).hexdigest()
+    if _written_after(mark, job["stop_ns"]):
+        return
     if not _write_board(cli, job["worktree_id"], *composed):
         return _fail(env, "board-write-failed")
+    with contextlib.suppress(OSError):
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(str(job["stop_ns"]))
 
 
 def main(argv: list[str]) -> int:

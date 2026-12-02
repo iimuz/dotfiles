@@ -187,6 +187,7 @@ def job(transcript, agent="claude", **kw):
             "length": transcript.stat().st_size,
             "session_id": "s1",
             "turn_id": kw.get("turn_id", ""),
+            "stop_ns": kw.get("stop_ns", 1),
             "last_assistant_message": "最新の返答",
         }
     )
@@ -405,6 +406,13 @@ class TestRunWorker:
             f.write(json.dumps(human("後から送った依頼")) + "\n")
         _run_worker(payload, env)
         assert "後から送った依頼" not in (fake_bin / "prompt.txt").read_text()
+
+    def test_older_stop_does_not_overwrite_newer(self, fake_bin, claude_transcript, env):
+        _run_worker(job(claude_transcript, stop_ns=2), env)
+        _run_worker(job(claude_transcript, stop_ns=1), env)
+        assert len(board_writes(fake_bin)) == 1
+        _run_worker(job(claude_transcript, stop_ns=3), env)
+        assert len(board_writes(fake_bin)) == 2
 
     @pytest.mark.parametrize("fake_bin", ["orca-ide"], indirect=True)
     def test_uses_orca_ide_when_orca_is_missing(self, fake_bin, claude_transcript, env):
