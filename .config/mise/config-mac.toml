@@ -4,7 +4,3 @@ bat = "0.26.1"
 eza = "0.23.5"
 fd = "10.5.2"
 "github:jannis-baum/Vivify" = "0.15.0"
-
-[settings]
-# シェルの shim があると、shim から fallback したシェルの exec bash を mise が再帰と誤検出して失敗する
-shims.exclude = ["bash", "bashbug"]
