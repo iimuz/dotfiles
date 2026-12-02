@@ -223,6 +223,7 @@ assert_launcher_stopped() {
   AGENT_SHELL=zsh run_launcher --no-daemon "do it"
   [ "$status" -eq 0 ]
   [ "$(stub_line GH_CONFIG_DIR)" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
+  [ "$(stub_line GIT_AUTHOR_NAME)" = "GIT_AUTHOR_NAME=iimuz-agent[bot]" ]
   [ "$(stub_line argc)" = "argc=2" ]
   [ "$(stub_line arg)" = $'arg=--no-daemon\narg=do it' ]
 }
@@ -265,6 +266,17 @@ assert_launcher_stopped() {
   make_repo https://github.com/iimuz/dotfiles.git
   install_launcher
   PATH="$HOME/.local/bin:$BATS_TEST_TMPDIR/bin:$PATH" run_agent_codex hello
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
+  [ "${lines[2]}" = "args=hello" ]
+  [[ "$output" != *"via=path"* ]]
+}
+
+@test "agent-codex: the function takes precedence over the launcher on PATH (zsh)" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  make_repo https://github.com/iimuz/dotfiles.git
+  install_launcher
+  PATH="$HOME/.local/bin:$BATS_TEST_TMPDIR/bin:$PATH" AGENT_SHELL=zsh run_agent_codex hello
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
   [ "${lines[2]}" = "args=hello" ]
