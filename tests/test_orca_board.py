@@ -160,13 +160,13 @@ def test_normalize_collapses_controls():
     assert _normalize("  a\nb\t\tc\x07d\u2028e  ") == "a b c d e"
 
 
-def test_build_prompt_fills_sections():
-    p = _build_prompt("行1\n行2", Excerpt(("依頼1", "依頼2"), (), "題"))
-    assert "前のコメント: 行1 行2" in p
-    assert "会話の題: 題" in p
+def test_build_prompt_fills_slots():
+    p = _build_prompt("行1\n行2", Excerpt(("依頼1", "依頼2"), (), "題X"))
+    assert "行1 行2" in p
+    assert "題X" in p
     assert "1. 依頼1\n2. 依頼2" in p
-    assert "長いものは末尾だけ):\n(なし)" in p
-    assert "前のコメント: (なし)" in _build_prompt("", Excerpt(("x",), (), ""))
+    assert p.count("(なし)") == 1
+    assert _build_prompt("", Excerpt(("x",), (), "")).count("(なし)") == 3
 
 
 def test_compose_comment_formats_and_clips():
@@ -221,42 +221,46 @@ def stop_input(path, **kw):
     return json.dumps({"session_id": "s1", "transcript_path": str(path), **kw})
 
 
-class TestTargetAgent:
-    def test_claude_cli_is_target(self, env, claude_transcript):
-        assert _target_agent({"transcript_path": str(claude_transcript)}, env) == "claude"
+def test_target_claude_cli_is_target(env, claude_transcript):
+    assert _target_agent({"transcript_path": str(claude_transcript)}, env) == "claude"
 
-    @pytest.mark.parametrize("entry", ["sdk-cli", "orca", "claude-desktop", ""])
-    def test_claude_non_cli_is_not_target(self, env, claude_transcript, entry):
-        env["CLAUDE_CODE_ENTRYPOINT"] = entry
-        assert _target_agent({"transcript_path": str(claude_transcript)}, env) is None
 
-    def test_missing_worktree_id(self, env, claude_transcript):
-        del env["ORCA_WORKTREE_ID"]
-        assert _target_agent({"transcript_path": str(claude_transcript)}, env) is None
+@pytest.mark.parametrize("entry", ["sdk-cli", "orca", "claude-desktop", ""])
+def test_target_claude_non_cli_is_not_target(env, claude_transcript, entry):
+    env["CLAUDE_CODE_ENTRYPOINT"] = entry
+    assert _target_agent({"transcript_path": str(claude_transcript)}, env) is None
 
-    @pytest.mark.parametrize("source", ["cli", "vscode"])
-    def test_codex_tui_is_target_regardless_of_claude_entrypoint(self, env, tmp_path, source):
-        env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
-        p = codex_transcript(tmp_path, source=source)
-        assert _target_agent({"transcript_path": str(p)}, env) == "codex"
 
-    @pytest.mark.parametrize(
-        "meta",
-        [
-            {"originator": "codex_exec", "source": "exec"},
-            {"source": {"subagent": "review"}},
-            {"originator": "orca_desktop"},
-        ],
+def test_target_needs_worktree_id(env, claude_transcript):
+    del env["ORCA_WORKTREE_ID"]
+    assert _target_agent({"transcript_path": str(claude_transcript)}, env) is None
+
+
+@pytest.mark.parametrize("source", ["cli", "vscode"])
+def test_target_codex_tui_is_target_regardless_of_claude_entrypoint(env, tmp_path, source):
+    env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+    p = codex_transcript(tmp_path, source=source)
+    assert _target_agent({"transcript_path": str(p)}, env) == "codex"
+
+
+@pytest.mark.parametrize(
+    "meta",
+    [
+        {"originator": "codex_exec", "source": "exec"},
+        {"source": {"subagent": "review"}},
+        {"originator": "orca_desktop"},
+    ],
+)
+def test_target_codex_non_interactive_is_not_target(env, tmp_path, meta):
+    p = codex_transcript(tmp_path, **meta)
+    assert _target_agent({"transcript_path": str(p)}, env) is None
+
+
+def test_target_codex_orca_worker_is_not_target(env, tmp_path):
+    p = codex_transcript(
+        tmp_path, ("You have 1 orchestration message", ORCA_WORKER_PROMPT_HEAD + " ...")
     )
-    def test_codex_non_interactive_is_not_target(self, env, tmp_path, meta):
-        p = codex_transcript(tmp_path, **meta)
-        assert _target_agent({"transcript_path": str(p)}, env) is None
-
-    def test_codex_orca_worker_is_not_target(self, env, tmp_path):
-        p = codex_transcript(
-            tmp_path, ("You have 1 orchestration message", ORCA_WORKER_PROMPT_HEAD + " ...")
-        )
-        assert _target_agent({"transcript_path": str(p)}, env) is None
+    assert _target_agent({"transcript_path": str(p)}, env) is None
 
 
 @pytest.fixture
@@ -298,6 +302,7 @@ def test_main_prints_nothing_and_returns_zero(monkeypatch, capsys):
 SEP = "\x1f"
 MODEL_OUT = {"column": "in-review", "done": "設計書を作成", "waiting": "設計書の確認"}
 ORCA_SH = """#!/bin/bash
+[ "$1 $2" = "worktree set" ] && [ -f "$FAKE_DIR/orca.set.fail" ] && exit 1
 printf '%s\\037' "$@" >> "$FAKE_DIR/calls.log"
 echo >> "$FAKE_DIR/calls.log"
 if [ "$1 $2" = "worktree show" ]; then
@@ -309,12 +314,14 @@ exit 0
 """
 CLAUDE_SH = """#!/bin/bash
 /bin/cat > "$FAKE_DIR/prompt.txt"
+pwd > "$FAKE_DIR/model.cwd"
 [ -f "$FAKE_DIR/claude.sleep" ] && /bin/sleep "$(/bin/cat "$FAKE_DIR/claude.sleep")"
 [ -f "$FAKE_DIR/claude.fail" ] && exit 1
 /bin/cat "$FAKE_DIR/claude.out"
 """
 CODEX_SH = """#!/bin/bash
 /bin/cat > "$FAKE_DIR/prompt.txt"
+pwd > "$FAKE_DIR/model.cwd"
 printf '%s\\n' "$@" > "$FAKE_DIR/codex-args.log"
 while [ $# -gt 0 ]; do
   if [ "$1" = "-o" ]; then out="$2"; fi
@@ -330,8 +337,7 @@ def fake_bin(tmp_path, monkeypatch, request):
     fake = tmp_path / "fake"
     bin_dir = fake / "bin"
     bin_dir.mkdir(parents=True)
-    scripts = [("claude", CLAUDE_SH), ("codex", CODEX_SH)]
-    for name, body in scripts + ([(orca_name, ORCA_SH)] if orca_name else []):
+    for name, body in [("claude", CLAUDE_SH), ("codex", CODEX_SH), (orca_name, ORCA_SH)]:
         (bin_dir / name).write_text(body)
         (bin_dir / name).chmod(0o755)
     (fake / "claude.out").write_text(
@@ -367,8 +373,14 @@ def job(transcript, agent="claude", **kw):
     )
 
 
+def model_cwd_was_temporary(fake):
+    cwd = Path((fake / "model.cwd").read_text().strip())
+    return cwd != Path.cwd() and not cwd.exists()
+
+
 def test_worker_writes_board_for_claude(fake_bin, claude_transcript, env):
     _run_worker(job(claude_transcript), env)
+    assert model_cwd_was_temporary(fake_bin)
     (call,) = board_writes(fake_bin)
     assert call[:6] == [
         "worktree",
@@ -389,7 +401,7 @@ def test_worker_writes_board_for_codex(fake_bin, tmp_path, env):
         assert flag in args
     disabled = {args[i + 1] for i, a in enumerate(args) if a == "--disable"}
     assert disabled == {"hooks", "shell_tool", "unified_exec", "view_image"}
-    assert not Path(args[args.index("-o") + 1]).parent.exists()
+    assert model_cwd_was_temporary(fake_bin)
     assert len(board_writes(fake_bin)) == 1
 
 
@@ -415,6 +427,8 @@ def test_worker_uses_orca_ide_when_orca_is_missing(fake_bin, claude_transcript, 
         ("is-error", "model-failed"),
         ("bad-column", "invalid-output"),
         ("orca.show.fail", "board-read-failed"),
+        ("orca.set.fail", "board-write-failed"),
+        ("no-orca-cli", "no-orca-cli"),
     ],
 )
 def test_worker_failure_writes_nothing(fake_bin, claude_transcript, tmp_path, env, setup, reason):
@@ -430,17 +444,13 @@ def test_worker_failure_writes_nothing(fake_bin, claude_transcript, tmp_path, en
         (fake_bin / "claude.out").write_text(
             json.dumps({"is_error": False, "structured_output": bad})
         )
+    elif setup == "no-orca-cli":
+        (fake_bin / "bin" / "orca").unlink()
     else:
         (fake_bin / setup).touch()
     _run_worker(job(transcript), env)
     assert board_writes(fake_bin) == []
     assert reason in (Path(env["XDG_STATE_HOME"]) / "orca-board" / "last-error.log").read_text()
-
-
-@pytest.mark.parametrize("fake_bin", [None], indirect=True)
-def test_worker_without_orca_cli_writes_nothing(fake_bin, claude_transcript, env):
-    _run_worker(job(claude_transcript), env)
-    assert not (fake_bin / "prompt.txt").exists()
 
 
 def test_worker_gives_up_on_hanging_orca(fake_bin, claude_transcript, env, monkeypatch):
@@ -454,10 +464,9 @@ def test_worker_gives_up_on_hanging_orca(fake_bin, claude_transcript, env, monke
 
 def test_hook_returns_before_model_and_worker_writes_later(fake_bin, claude_transcript, env):
     (fake_bin / "claude.sleep").write_text("2")
-    python = os.environ.get("ORCA_BOARD_TEST_PYTHON", sys.executable)
     started = time.monotonic()
     result = subprocess.run(
-        [python, str(SCRIPT)],
+        [sys.executable, str(SCRIPT)],
         input=stop_input(claude_transcript),
         env={**env, "PATH": os.environ["PATH"], "FAKE_DIR": str(fake_bin)},
         capture_output=True,
