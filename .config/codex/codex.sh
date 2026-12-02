@@ -6,10 +6,12 @@
 # 起動の前に、作業するディレクトリについて gh-identity.sh --print が出す gh と git の名義の export を当て、
 # 受け取った引数のまま codex を呼ぶ。AWS の config もエージェント用に切り替える。素の `codex` は人の名義のまま動く。
 #
-# スクリプトにせず関数にするのは、Orca がペインのシェルに定義する codex 関数を通すため。この関数は
+# 関数にするのは、ターミナルのタブで Orca がペインのシェルに定義する codex 関数を通すため。この関数は
 # 起動のたびに --no-daemon などを足し、スクリプトの中から codex を呼ぶとそれが付かず、別のリポジトリの
-# codex とサーバーを共有して Orca の表示が混ざる。subshell で当てるのは、bot の名義と AWS の切り替えを
-# 人のシェルに残さないため。
+# codex とサーバーを共有して Orca の表示が混ざる。シェルを通らない Orca のチャット形式は関数を
+# 見つけられないので、同名のランチャー (agent-codex) がこのファイルを読み込んで関数に入る。シェルでは
+# 関数が PATH より優先されるので、ランチャーを通るのはチャット形式だけになる。subshell で当てるのは、
+# bot の名義と AWS の切り替えを人のシェルに残さないため。
 function agent-codex() {
   # codex は -C/--cd のディレクトリで作業するので、名義もそのディレクトリの origin で決める。
   local target_dir="$PWD" prev='' arg exports aws_exports

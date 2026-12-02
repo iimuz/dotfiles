@@ -1,8 +1,9 @@
 #!/usr/bin/env bats
 
-# Tests for the agent-codex function in .config/codex/codex.sh.
+# Tests for the agent-codex function in .config/codex/codex.sh and its launcher (.config/codex/agent-codex).
 
 CODEX_SH="$BATS_TEST_DIRNAME/../.config/codex/codex.sh"
+LAUNCHER="$BATS_TEST_DIRNAME/../.config/codex/agent-codex"
 
 setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
@@ -40,6 +41,49 @@ run_agent_codex() {
 # stub の出力から NAME= で始まる行を返す。stub の echo の順に依らず比べるため。
 stub_line() {
   printf '%s\n' "${lines[@]}" | grep "^$1=" || true
+}
+
+# setup の後の配置に合わせてリンクを張り、codex は実行ファイルの stub にする
+# (チャット形式ではシェルの関数が届かない)。引数は 1 行ずつ出し、空白を含む引数の分割を見分ける。
+install_launcher() {
+  mkdir -p "$HOME/.local/bin" "$HOME/.config/codex" "$BATS_TEST_TMPDIR/bin"
+  ln -s "$CODEX_SH" "$HOME/.config/codex/codex.sh"
+  ln -s "$LAUNCHER" "$HOME/.local/bin/agent-codex"
+  cat >"$BATS_TEST_TMPDIR/bin/codex" <<'STUB'
+#!/bin/sh
+echo "GH_CONFIG_DIR=${GH_CONFIG_DIR:-}"
+echo "GIT_AUTHOR_NAME=${GIT_AUTHOR_NAME:-}"
+echo "argc=$#"
+printf 'arg=%s\n' "$@"
+echo "via=path"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/codex"
+}
+
+run_launcher() {
+  cd "$REPO"
+  run env -u AWS_CONFIG_FILE -u GH_CONFIG_DIR -u GIT_AUTHOR_NAME -u GIT_CONFIG_COUNT HOME="$HOME" \
+    PATH="${SENTINEL_DIR:+$SENTINEL_DIR:}$HOME/.local/bin:$BATS_TEST_TMPDIR/bin:$PATH" \
+    "${AGENT_SHELL:-bash}" -c '"$HOME/.local/bin/agent-codex" "$@"' agent-codex "$@"
+}
+
+break_codex_sh_unreadable() {
+  rm "$HOME/.config/codex/codex.sh"
+}
+
+break_codex_sh_without_function() {
+  rm "$HOME/.config/codex/codex.sh"
+  echo ':' >"$HOME/.config/codex/codex.sh"
+  SENTINEL_DIR="$BATS_TEST_TMPDIR/sentinel"
+  mkdir -p "$SENTINEL_DIR"
+  printf '#!/bin/sh\necho recursed\n' >"$SENTINEL_DIR/agent-codex"
+  chmod +x "$SENTINEL_DIR/agent-codex"
+}
+
+assert_launcher_stopped() {
+  [ "$status" -eq 1 ]
+  [[ "$output" != *"via=path"* ]]
+  [[ "$output" != *"recursed"* ]]
 }
 
 @test "agent-codex: switches to the bot and passes arguments through" {
@@ -159,4 +203,70 @@ stub_line() {
   run_agent_codex hello
   [ "$status" -ne 0 ]
   [[ "$output" != *"args="* ]]
+}
+
+@test "agent-codex launcher: switches to the bot and passes arguments through" {
+  make_repo https://github.com/iimuz/dotfiles.git
+  install_launcher
+  run_launcher --no-daemon "do it"
+  [ "$status" -eq 0 ]
+  [ "$(stub_line GH_CONFIG_DIR)" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
+  [ "$(stub_line GIT_AUTHOR_NAME)" = "GIT_AUTHOR_NAME=iimuz-agent[bot]" ]
+  [ "$(stub_line argc)" = "argc=2" ]
+  [ "$(stub_line arg)" = $'arg=--no-daemon\narg=do it' ]
+}
+
+@test "agent-codex launcher: works the same from zsh" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  make_repo https://github.com/iimuz/dotfiles.git
+  install_launcher
+  AGENT_SHELL=zsh run_launcher --no-daemon "do it"
+  [ "$status" -eq 0 ]
+  [ "$(stub_line GH_CONFIG_DIR)" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
+  [ "$(stub_line argc)" = "argc=2" ]
+  [ "$(stub_line arg)" = $'arg=--no-daemon\narg=do it' ]
+}
+
+@test "agent-codex launcher: fails without starting codex when codex.sh cannot be read" {
+  make_repo https://github.com/iimuz/dotfiles.git
+  install_launcher
+  break_codex_sh_unreadable
+  run_launcher hello
+  assert_launcher_stopped
+}
+
+@test "agent-codex launcher: fails without starting codex when codex.sh cannot be read (zsh)" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  make_repo https://github.com/iimuz/dotfiles.git
+  install_launcher
+  break_codex_sh_unreadable
+  AGENT_SHELL=zsh run_launcher hello
+  assert_launcher_stopped
+}
+
+@test "agent-codex launcher: fails without calling itself when codex.sh does not define the function" {
+  make_repo https://github.com/iimuz/dotfiles.git
+  install_launcher
+  break_codex_sh_without_function
+  run_launcher hello
+  assert_launcher_stopped
+}
+
+@test "agent-codex launcher: fails without calling itself when codex.sh does not define the function (zsh)" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  make_repo https://github.com/iimuz/dotfiles.git
+  install_launcher
+  break_codex_sh_without_function
+  AGENT_SHELL=zsh run_launcher hello
+  assert_launcher_stopped
+}
+
+@test "agent-codex: the function takes precedence over the launcher on PATH" {
+  make_repo https://github.com/iimuz/dotfiles.git
+  install_launcher
+  PATH="$HOME/.local/bin:$BATS_TEST_TMPDIR/bin:$PATH" run_agent_codex hello
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
+  [ "${lines[2]}" = "args=hello" ]
+  [[ "$output" != *"via=path"* ]]
 }
