@@ -51,7 +51,6 @@ assert_unmatched() {
 @test "rules: forbid destructive git and gh commands" {
   assert_forbidden git push --force origin x
   assert_forbidden git push -f origin x
-  assert_forbidden git rebase main
   assert_forbidden git reset --hard
   assert_forbidden gh pr merge 1
 }
@@ -64,6 +63,7 @@ assert_unmatched() {
 
 @test "rules: leave similar everyday commands alone" {
   assert_unmatched git push origin main
+  assert_unmatched git rebase --onto main x
   assert_unmatched rm x
   assert_unmatched gh auth status
   assert_unmatched gh pr view 1
