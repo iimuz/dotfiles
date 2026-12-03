@@ -190,6 +190,7 @@ function link_agent_skills() {
     gh-ops
     gh-pr-resolve
     gh-pr-review
+    gh-pr-stack
     git-commit
     js-page-fetch
     subagent-first
@@ -198,6 +199,7 @@ function link_agent_skills() {
   local -r codex_skills=(
     doc-conventions
     gh-ops
+    gh-pr-stack
     git-commit
   )
 

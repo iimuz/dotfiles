@@ -54,7 +54,6 @@
       "Bash(gh pr merge *)",
       "Bash(git push --force *)",
       "Bash(git push -f *)",
-      "Bash(git rebase *)",
       "Bash(git reset *)",
       "Bash(pass)",
       "Bash(pass *)",

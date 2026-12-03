@@ -8,7 +8,6 @@
 prefix_rule(pattern=["gh", "auth", "token"], decision="forbidden")
 prefix_rule(pattern=["gh", "pr", "merge"], decision="forbidden")
 prefix_rule(pattern=["git", "push", ["--force", "-f"]], decision="forbidden")
-prefix_rule(pattern=["git", "rebase"], decision="forbidden")
 prefix_rule(pattern=["git", "reset"], decision="forbidden")
 prefix_rule(pattern=["rm", ["-f", "-rf"]], decision="forbidden")
 prefix_rule(pattern=["sudo"], decision="forbidden")
