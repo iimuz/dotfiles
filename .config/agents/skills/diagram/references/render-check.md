@@ -18,10 +18,19 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
 
 ## 手順
 
+SKILL_DIR は、この skill の SKILL.md があるディレクトリの絶対パスとする。
+エージェントが示すこの skill のディレクトリか、SKILL.md のパスから決める。
+
 1. リポジトリの外に一時ディレクトリを作り、確かめる図を含む Markdown ファイルを写す。
-   下の「ページ」を Markdown ファイルと同じディレクトリに `render-check.html` として書き出す。
+   ファイル名に `+`、`&`、`#`、`%` を含むときは、ページの URL のクエリに入れるので、それらを含まない名前で写す。
    図が相対パスで画像を参照するときは、Markdown ファイルと画像の共通の親から、相対配置を保って両方を写す。
+   次に、下の「ページ」を Markdown ファイルと同じディレクトリに写す。
    図の中の画像はページの URL を基準に読まれるので、ページを Markdown ファイルの隣に置けば元の相対パスで届く
+
+   ```bash
+   cp "${SKILL_DIR}/references/render-check.html" <Markdown を写したディレクトリ>
+   ```
+
 2. 確かめる Mermaid の版を決める。表示先 (GitHub など) で `info` だけを含む Mermaid のコードフェンスを描画させると、
    その表示先の版が分かる。分からないときは `npm view mermaid version` が返す最新版にする
 3. 空いている port でサーバーをバックグラウンドで動かす
@@ -56,100 +65,28 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
    ```
 
 7. 図が外部の画像を読むときは、画像のホストを止めて読み直し、それでも `ok N` になることを確かめる。
+   `<画像のホスト>` は図の画像の URL のホストにする (Iconify なら `api.iconify.design`)。
+   ホストが複数あるときは、ホストごとに route を足す。
+   画像が jsDelivr にあるときは、ページが読む Mermaid と markdown-it まで止めないよう、
+   画像のパスに絞る (例: `https://cdn.jsdelivr.net/npm/simple-icons@*/**`)。
    route を付けると Playwright は http のキャッシュを使わないので、読み直しで画像も取りに行く
 
    ```bash
-   playwright-cli -s=render-check route "https://api.iconify.design/**" --status=404
+   playwright-cli -s=render-check route "https://<画像のホスト>/**" --status=404
    playwright-cli -s=render-check reload
    ```
 
-8. ブラウザを閉じ、サーバーを止め、一時ディレクトリを消す
+8. ブラウザを閉じ、サーバーを止め、一時ディレクトリを消す。
+   `pkill` には手順 3 と同じ port を入れる
 
    ```bash
    playwright-cli -s=render-check close
+   pkill -f "http.server <port> --bind"
+   rm -r <一時ディレクトリ>
    ```
 
 ## ページ
 
-`src` で Markdown のファイル名を、`v` で Mermaid の版を受け取り、ファイルの中の `mermaid` のコードフェンスを上から順に描画する。
-
-```html
-<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="utf-8" />
-    <title>loading</title>
-  </head>
-  <body>
-    <pre id="summary"></pre>
-    <script type="module">
-      const params = new URLSearchParams(location.search);
-      const src = params.get("src");
-      const version = params.get("v");
-      const summary = document.getElementById("summary");
-
-      // 自前の判定では字下げしたコードブロック、箇条書き、引用の中のフェンスを取り違えるので、
-      // CommonMark のパーサーで抜き出す
-      function mermaidBlocks(markdownit, text) {
-        return markdownit()
-          .parse(text, {})
-          .filter(
-            (t) =>
-              t.type === "fence" && t.info.trim().split(/\s+/)[0] === "mermaid",
-          )
-          .map((t) => t.content);
-      }
-
-      async function check() {
-        if (!src || !version) {
-          return "error: src と v を指定する";
-        }
-        const { default: mermaid } = await import(
-          `https://cdn.jsdelivr.net/npm/mermaid@${version}/dist/mermaid.esm.min.mjs`
-        );
-        const { default: markdownit } =
-          await import("https://cdn.jsdelivr.net/npm/markdown-it@15.0.3/+esm");
-        mermaid.initialize({ startOnLoad: false });
-        const text = await (await fetch(src)).text();
-        const blocks = mermaidBlocks(markdownit, text);
-        if (blocks.length === 0) {
-          return "error: mermaid のコードフェンスが無い";
-        }
-        const lines = [];
-        let firstError = "";
-        for (const [i, code] of blocks.entries()) {
-          const n = i + 1;
-          const holder = document.createElement("div");
-          document.body.append(holder);
-          try {
-            const { svg, bindFunctions } = await mermaid.render(
-              `rc-${n}`,
-              code,
-            );
-            holder.innerHTML = svg;
-            bindFunctions?.(holder);
-            const el = holder.querySelector("svg");
-            // 手描き (look: handDrawn) のノードと icon のノードは g.node を持たない
-            const nodes = el.querySelectorAll(
-              "g.node, g.rough-node, g.image-shape, g.icon-shape",
-            ).length;
-            const edges = new Set(
-              el.querySelectorAll(".edgePaths path, path.flowchart-link"),
-            ).size;
-            lines.push(`${n}: ok nodes=${nodes} edges=${edges}`);
-          } catch (e) {
-            lines.push(`${n}: error ${e.message}`);
-            firstError ||= `error: ${n}: ${e.message}`;
-          }
-        }
-        summary.textContent = lines.join("\n");
-        return firstError || `ok ${blocks.length}`;
-      }
-
-      check()
-        .then((title) => (document.title = title))
-        .catch((e) => (document.title = `error: ${e.message}`));
-    </script>
-  </body>
-</html>
-```
+[render-check.html](render-check.html) は、`src` で Markdown のファイル名を、`v` で Mermaid の版を受け取り、
+ファイルの中の `mermaid` のコードフェンスを上から順に描画する。
+フェンスは CommonMark のパーサーの markdown-it で抜き出すので、字下げしたコードブロックと HTML コメントの中のフェンスは図に数えない。
