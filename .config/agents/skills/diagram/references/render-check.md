@@ -19,7 +19,8 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
 ## 手順
 
 1. リポジトリの外に一時ディレクトリを作り、下の「ページ」を `render-check.html` として書き出す。
-   確かめる図を含む Markdown ファイルを同じディレクトリに写す
+   確かめる図を含む Markdown ファイルを同じディレクトリに写す。
+   図が相対パスで画像を参照するときは、その画像も Markdown ファイルからの相対配置を保って写す
 2. 確かめる Mermaid の版を決める。表示先 (GitHub など) で `info` だけを含む Mermaid のコードフェンスを描画させると、
    その表示先の版が分かる。分からないときは `npm view mermaid version` が返す最新版にする
 3. 空いている port でサーバーをバックグラウンドで動かす
@@ -70,7 +71,7 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
 
 `src` で Markdown のファイル名を、`v` で Mermaid の版を受け取り、ファイルの中の `mermaid` のコードフェンスを上から順に描画する。
 
-````html
+```html
 <!doctype html>
 <html lang="ja">
   <head>
@@ -85,6 +86,42 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
       const version = params.get("v");
       const summary = document.getElementById("summary");
 
+      // 正規表現で拾うと、info 文字列の後ろの空白や長いフェンスの中のコード例で図を取り違えるので、
+      // CommonMark のフェンスの規則で開きと閉じを対にする
+      function mermaidBlocks(text) {
+        const blocks = [];
+        let fence = null;
+        for (const line of text.split(/\r?\n/)) {
+          if (fence) {
+            const close = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+            if (
+              close &&
+              close[1][0] === fence.char &&
+              close[1].length >= fence.length
+            ) {
+              if (fence.mermaid) {
+                blocks.push(fence.lines.join("\n"));
+              }
+              fence = null;
+            } else {
+              fence.lines.push(line);
+            }
+            continue;
+          }
+          const open = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+          if (!open || (open[1][0] === "`" && open[2].includes("`"))) {
+            continue;
+          }
+          fence = {
+            char: open[1][0],
+            length: open[1].length,
+            mermaid: open[2].trim().split(/\s+/)[0] === "mermaid",
+            lines: [],
+          };
+        }
+        return blocks;
+      }
+
       async function check() {
         if (!src || !version) {
           return "error: src と v を指定する";
@@ -94,9 +131,7 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
         );
         mermaid.initialize({ startOnLoad: false });
         const text = await (await fetch(src)).text();
-        const blocks = [...text.matchAll(/^```mermaid\n([\s\S]*?)^```/gm)].map(
-          (m) => m[1],
-        );
+        const blocks = mermaidBlocks(text);
         if (blocks.length === 0) {
           return "error: mermaid のコードフェンスが無い";
         }
@@ -114,7 +149,10 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
             holder.innerHTML = svg;
             bindFunctions?.(holder);
             const el = holder.querySelector("svg");
-            const nodes = el.querySelectorAll("g.node, g.image-shape").length;
+            // 手描き (look: handDrawn) のノードと icon のノードは g.node を持たない
+            const nodes = el.querySelectorAll(
+              "g.node, g.rough-node, g.image-shape, g.icon-shape",
+            ).length;
             const edges = new Set(
               el.querySelectorAll(".edgePaths path, path.flowchart-link"),
             ).size;
@@ -134,4 +172,4 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
     </script>
   </body>
 </html>
-````
+```
