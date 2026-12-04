@@ -78,7 +78,7 @@ if type codex >/dev/null 2>&1; then
 fi
 # === gh
 if type gh >/dev/null 2>&1; then
-  gh extension install kmtym1998/gh-prowl
+  gh extension install github/gh-actions-lock
   gh extension install github/gh-stack
 fi
 # === git
