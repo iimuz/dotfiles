@@ -1,6 +1,6 @@
 # Iconify のアイコン一覧
 
-AWS と他社のアイコンの URL。Mermaid の image-node 拡張の `img` にそのまま入れる。
+AWS と他社のアイコンの URL。ノードのラベルの `<img>` の `src` にそのまま入れる。
 
 ## URL の形
 
