@@ -47,6 +47,11 @@ description: >-
 - 図種の開始キーワードは `references/patterns.md` からそのまま写す。`-beta` が
   付くかどうかは図種ごとに違い、勘で書くと構文エラーになる
 
+## 描画を確かめる
+
+ユーザーが頼んだときと、この skill に載っていない書き方や設定を使ったときは、
+[render-check.md](references/render-check.md) の手順で Mermaid の図を描画して確かめる。
+
 ## どれも当てはまらないとき
 
 上の一覧に合う図種がなければ、`info` だけを含む Mermaid のコードフェンスを開いて
