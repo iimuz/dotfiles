@@ -14,7 +14,7 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
 
 - `playwright-cli`。コマンドの使い方は同梱の `playwright-cli` の skill にある
 - `python3`。ローカルのサーバーに使う
-- jsDelivr と、図が読む画像のホストに届くネットワーク
+- jsDelivr と、図が読む画像のホストに届くネットワーク。ページは Mermaid と、Markdown のパーサーの markdown-it を jsDelivr から読む
 
 ## 手順
 
@@ -88,58 +88,16 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
       const version = params.get("v");
       const summary = document.getElementById("summary");
 
-      // 正規表現で拾うと、info 文字列の後ろの空白や長いフェンスの中のコード例で図を取り違えるので、
-      // CommonMark のフェンスの規則で開きと閉じを対にする。
-      // 箇条書きの中のフェンスは項目の本文の桁を基準にしないと、閉じを開きと取り違えて後ろの図を飛ばす
-      function mermaidBlocks(text) {
-        const blocks = [];
-        let fence = null;
-        // 直前の箇条書きの項目の本文が始まる桁。箇条書きの外では 0
-        let listIndent = 0;
-        for (const line of text.split(/\r?\n/)) {
-          const indent = line.match(/^ */)[0].length;
-          if (fence) {
-            const close = line.match(/^ *(`{3,}|~{3,})[ \t]*$/);
-            if (
-              close &&
-              indent <= fence.base + 3 &&
-              close[1][0] === fence.char &&
-              close[1].length >= fence.length
-            ) {
-              if (fence.mermaid) {
-                blocks.push(fence.lines.join("\n"));
-              }
-              fence = null;
-            } else {
-              fence.lines.push(line.slice(Math.min(indent, fence.strip)));
-            }
-            continue;
-          }
-          const item = line.match(/^ *(?:[-*+]|\d{1,9}[.)])(?: {1,4}|$)/);
-          let base;
-          if (item) {
-            base = item[0].length;
-            listIndent = base;
-          } else {
-            if (line.trim() !== "" && indent < listIndent) {
-              listIndent = 0;
-            }
-            base = listIndent;
-          }
-          const open = line.slice(base).match(/^( {0,3})(`{3,}|~{3,})(.*)$/);
-          if (!open || (open[2][0] === "`" && open[3].includes("`"))) {
-            continue;
-          }
-          fence = {
-            char: open[2][0],
-            length: open[2].length,
-            base,
-            strip: base + open[1].length,
-            mermaid: open[3].trim().split(/\s+/)[0] === "mermaid",
-            lines: [],
-          };
-        }
-        return blocks;
+      // 自前の判定では字下げしたコードブロック、箇条書き、引用の中のフェンスを取り違えるので、
+      // CommonMark のパーサーで抜き出す
+      function mermaidBlocks(markdownit, text) {
+        return markdownit()
+          .parse(text, {})
+          .filter(
+            (t) =>
+              t.type === "fence" && t.info.trim().split(/\s+/)[0] === "mermaid",
+          )
+          .map((t) => t.content);
       }
 
       async function check() {
@@ -149,9 +107,11 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
         const { default: mermaid } = await import(
           `https://cdn.jsdelivr.net/npm/mermaid@${version}/dist/mermaid.esm.min.mjs`
         );
+        const { default: markdownit } =
+          await import("https://cdn.jsdelivr.net/npm/markdown-it@15.0.3/+esm");
         mermaid.initialize({ startOnLoad: false });
         const text = await (await fetch(src)).text();
-        const blocks = mermaidBlocks(text);
+        const blocks = mermaidBlocks(markdownit, text);
         if (blocks.length === 0) {
           return "error: mermaid のコードフェンスが無い";
         }
