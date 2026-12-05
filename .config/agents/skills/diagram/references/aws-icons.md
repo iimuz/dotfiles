@@ -1,6 +1,6 @@
 # Iconify のアイコン一覧
 
-AWS と他社のアイコンの URL。Mermaid の image-node 拡張の `img` にそのまま入れる。
+AWS と他社のアイコンの URL。ノードのラベルの `<img>` の `src` にそのまま入れる。
 
 ## URL の形
 
@@ -8,32 +8,29 @@ AWS と他社のアイコンの URL。Mermaid の image-node 拡張の `img` に
 - 他社のベンダー: `https://api.iconify.design/logos/<vendor>.svg` (例: `logos/auth0-icon`)
 - 抽象的な記号: `https://api.iconify.design/material-symbols/<name>.svg`
 
-迷ったら [Icônes](https://icones.js.org/) の `SVG Logos` コレクションを検索する。
+名前が分からないときは `https://api.iconify.design/search?query=<語>&prefix=<パック>` で探す。
+パックは、AWS と他社のロゴなら `logos`、抽象的な記号なら `material-symbols` にする。
+`icons` に `logos:aws-route53` のような `<パック>:<名前>` が返る。
 
-## AWS サービス (確認済み)
+表に無い URL を使う前に、`curl -s -o /dev/null -w '%{http_code}\n' <URL>` が `200` を返すことを確かめる。
+無い名前は `404` になる。
 
-| サービス      | URL                                            |
-| ------------- | ---------------------------------------------- |
-| ELB / ALB     | `https://api.iconify.design/logos/aws-elb.svg` |
-| EC2           | `https://api.iconify.design/logos/aws-ec2.svg` |
-| ECS / Fargate | `https://api.iconify.design/logos/aws-ecs.svg` |
-| RDS / Aurora  | `https://api.iconify.design/logos/aws-rds.svg` |
-| S3            | `https://api.iconify.design/logos/aws-s3.svg`  |
+## AWS サービス
 
-## AWS サービス (未確認)
-
-Iconify の `logos` コレクションの命名に沿った名前。
-使う前に `https://icones.js.org/collection/logos?s=aws` を検索して確かめる。
-
-| サービス              | 候補の URL                                                     |
+| サービス              | URL                                                            |
 | --------------------- | -------------------------------------------------------------- |
+| ELB / ALB             | `https://api.iconify.design/logos/aws-elb.svg`                 |
+| EC2                   | `https://api.iconify.design/logos/aws-ec2.svg`                 |
+| ECS / Fargate         | `https://api.iconify.design/logos/aws-ecs.svg`                 |
+| RDS / Aurora          | `https://api.iconify.design/logos/aws-rds.svg`                 |
+| S3                    | `https://api.iconify.design/logos/aws-s3.svg`                  |
 | CloudFront            | `https://api.iconify.design/logos/aws-cloudfront.svg`          |
 | API Gateway           | `https://api.iconify.design/logos/aws-api-gateway.svg`         |
 | Lambda                | `https://api.iconify.design/logos/aws-lambda.svg`              |
 | DynamoDB              | `https://api.iconify.design/logos/aws-dynamodb.svg`            |
 | KMS                   | `https://api.iconify.design/logos/aws-kms.svg`                 |
 | Aurora (専用)         | `https://api.iconify.design/logos/aws-aurora.svg`              |
-| Route53               | `https://api.iconify.design/logos/aws-route-53.svg`            |
+| Route53               | `https://api.iconify.design/logos/aws-route53.svg`             |
 | ACM                   | `https://api.iconify.design/logos/aws-certificate-manager.svg` |
 | WAF                   | `https://api.iconify.design/logos/aws-waf.svg`                 |
 | VPC                   | `https://api.iconify.design/logos/aws-vpc.svg`                 |

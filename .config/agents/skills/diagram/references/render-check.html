@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>loading</title>
+  </head>
+  <body>
+    <pre id="summary"></pre>
+    <script type="module">
+      const params = new URLSearchParams(location.search);
+      const src = params.get("src");
+      const version = params.get("v");
+      const summary = document.getElementById("summary");
+
+      // 自前の判定では字下げしたコードブロック、箇条書き、引用の中のフェンスを取り違えるので、
+      // CommonMark のパーサーで抜き出す。html を有効にしないと、表示先が描画しない
+      // HTML コメントの中のフェンスまで図として数える
+      function mermaidBlocks(markdownit, text) {
+        return markdownit({ html: true })
+          .parse(text, {})
+          .filter(
+            (t) =>
+              t.type === "fence" && t.info.trim().split(/\s+/)[0] === "mermaid",
+          )
+          .map((t) => t.content);
+      }
+
+      async function check() {
+        if (!src || !version) {
+          return "error: src と v を指定する";
+        }
+        const { default: mermaid } = await import(
+          `https://cdn.jsdelivr.net/npm/mermaid@${version}/dist/mermaid.esm.min.mjs`
+        );
+        const { default: markdownit } =
+          await import("https://cdn.jsdelivr.net/npm/markdown-it@15.0.3/+esm");
+        mermaid.initialize({ startOnLoad: false });
+        const res = await fetch(src);
+        if (!res.ok) {
+          return `error: ${src} を読めない (${res.status})`;
+        }
+        const text = await res.text();
+        const blocks = mermaidBlocks(markdownit, text);
+        if (blocks.length === 0) {
+          return "error: mermaid のコードフェンスが無い";
+        }
+        const lines = [];
+        let firstError = "";
+        for (const [i, code] of blocks.entries()) {
+          const n = i + 1;
+          const holder = document.createElement("div");
+          document.body.append(holder);
+          try {
+            const { svg, bindFunctions } = await mermaid.render(
+              `rc-${n}`,
+              code,
+            );
+            holder.innerHTML = svg;
+            bindFunctions?.(holder);
+            const el = holder.querySelector("svg");
+            // 手描き (look: handDrawn) のノードと icon のノードは g.node を持たない
+            const nodes = el.querySelectorAll(
+              "g.node, g.rough-node, g.image-shape, g.icon-shape",
+            ).length;
+            const edges = el.querySelectorAll(
+              ".edgePaths path, path.flowchart-link",
+            ).length;
+            lines.push(`${n}: ok nodes=${nodes} edges=${edges}`);
+          } catch (e) {
+            lines.push(`${n}: error ${e.message}`);
+            firstError ||= `error: ${n}: ${e.message}`;
+          }
+        }
+        summary.textContent = lines.join("\n");
+        return firstError || `ok ${blocks.length}`;
+      }
+
+      check()
+        .then((title) => (document.title = title))
+        .catch((e) => (document.title = `error: ${e.message}`));
+    </script>
+  </body>
+</html>

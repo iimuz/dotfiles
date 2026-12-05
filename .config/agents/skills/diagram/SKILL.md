@@ -46,6 +46,14 @@ description: >-
   丸や罰の形に変わる。ID の先頭を大文字にするか、ノード名を変える
 - 図種の開始キーワードは `references/patterns.md` からそのまま写す。`-beta` が
   付くかどうかは図種ごとに違い、勘で書くと構文エラーになる
+- 画像を image node (`id@{img: "<URL>", ...}`) で入れない。Mermaid は画像の読み込みの失敗を捕まえず、
+  画像が 1 つでも読めないと図全体を `Syntax error in text` の図に置き換える。画像はラベルの中の `<img>` で入れ、
+  書き方は [aws-template.md](references/aws-template.md) に従う
+
+## 描画を確かめる
+
+ユーザーが頼んだときと、この skill に載っていない書き方や設定を使ったときは、
+[render-check.md](references/render-check.md) の手順で Mermaid の図を描画して確かめる。
 
 ## どれも当てはまらないとき
 
