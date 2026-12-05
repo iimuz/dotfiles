@@ -36,7 +36,7 @@ Accepted の ADR は凍結されるので、規則を ADR にすると、規則�
 
 ## ステータスの更新
 
-ステータスはユーザーが決める。
+ステータスはユーザーが決める。新しい ADR は、ユーザーが受け入れるまで Proposed にする。
 
 supersede するときは、旧 ADR を指す新しい ADR を作り、旧 ADR を Superseded にする。
 deprecate するときは、旧 ADR を Deprecated にする。
