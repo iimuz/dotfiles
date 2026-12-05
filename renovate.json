@@ -81,6 +81,12 @@
       "enabled": false
     },
     {
+      "description": "Propose patch updates of the mise Python apart from minor updates: by default Renovate folds a patch into the newest minor (e.g. 3.14.8 -> 3.15.2), and the next rule disables Python minor updates, so no patch update would be proposed either. No matchUpdateTypes here: separateMinorPatch splits the updates before their update type is known",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["python"],
+      "separateMinorPatch": true
+    },
+    {
       "description": "Python minor releases (e.g. 3.14 -> 3.15) are treated as major-line updates and decided manually",
       "matchManagers": ["mise"],
       "matchDepNames": ["python"],
