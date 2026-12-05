@@ -185,6 +185,7 @@ function link_agent_skills() {
 
   # 新しい skill は、見せたい側の一覧に名前を足すまでどちらからも見えない。
   local -r claude_skills=(
+    adr
     diagram
     doc-conventions
     doc-writing
@@ -198,6 +199,7 @@ function link_agent_skills() {
     superpowers-conventions
   )
   local -r codex_skills=(
+    adr
     doc-conventions
     doc-writing
     gh-ops
