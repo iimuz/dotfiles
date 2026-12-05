@@ -58,7 +58,7 @@ flowchart LR
   Readme --> Impl
 ```
 
-逆向きのリンクは張らない。README.md、docs/design/、docs/adr/ からエージェント向けの指示へもリンクしない。
+逆向きのリンクは張らない。エージェント向けの指示との間のリンクは agent-instructions skill の「参照の向き」に従う。
 
 ## 実装への参照
 
