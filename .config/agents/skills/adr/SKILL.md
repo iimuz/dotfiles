@@ -28,24 +28,25 @@ Accepted の ADR は凍結されるので、規則を ADR にすると、規則�
 1. 既存の ADR をタイトルと本文で検索し、同じか重なる決定を探す
    - 見つからない: 2 へ進む
    - Proposed が見つかった: それを更新して終える
-   - Accepted が見つかった: supersede するかをユーザーに尋ねる。するなら
-     「ステータスの更新」の supersede に従い 2 へ進む。しないなら終える
-2. 置き場所、ID、ファイル名、テンプレートは、リポジトリに ADR の規約があればそれに従い、
-   無ければ [default-format.md](references/default-format.md) に従う
+   - Accepted が見つかった: supersede するかをユーザーに尋ねる。
+     するなら「ステータスの更新」の supersede に従い 2 へ進む。
+     しないなら終える
+2. 置き場所、ID、ファイル名、テンプレートは、リポジトリに ADR の規約があればそれに従い、無ければ [default-format.md](references/default-format.md) に従う
 3. 本文を [content.md](references/content.md) に従って書く
 
 ## ステータスの更新
 
-ステータスはユーザーが決める。新しい ADR は、ユーザーが受け入れるまで Proposed にする。
+ステータスはユーザーが決める。
+新しい ADR は、ユーザーが受け入れるまで Proposed にする。
 
 supersede するときは、旧 ADR を指す新しい ADR を作り、旧 ADR を Superseded にする。
 deprecate するときは、旧 ADR を Deprecated にする。
 
-- Accepted な ADR はステータス以外を編集しない。Consequences も決定時点の予測として凍結し、
-  現状と食い違っても直さない
+- Accepted な ADR はステータス以外を編集しない。
+  Consequences も決定時点の予測として凍結し、現状と食い違っても直さない
 - Superseded な ADR は履歴として扱い、書き方の欠陥があっても触らない
-- Accepted な ADR の集合が現在有効な決定の全体を表す。後の決定が前の決定を一部でも変えるなら、
-  変えた後の決定を新しい ADR に全文書き、前の ADR を supersede する。Accepted どうしが食い違ったまま
-  残る状態を作らない
-- 設計文書から ADR へ理由を参照するときは、Accepted か Proposed の ADR に向ける。参照先が
-  supersede されたら、supersede した ADR へ張り替える
+- Accepted な ADR の集合が現在有効な決定の全体を表す。
+  後の決定が前の決定を一部でも変えるなら、変えた後の決定を新しい ADR に全文書き、前の ADR を supersede する。
+  Accepted どうしが食い違ったまま残る状態を作らない
+- 設計文書から ADR へ理由を参照するときは、Accepted か Proposed の ADR に向ける。
+  参照先が supersede されたら、supersede した ADR へ張り替える

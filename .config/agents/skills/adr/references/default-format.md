@@ -8,7 +8,8 @@
 
 ## テンプレート
 
-次のテンプレートを写して埋める。frontmatter のキーは id、status、date、supersedes だけにする。
+次のテンプレートを写して埋める。
+frontmatter のキーは id、status、date、supersedes だけにする。
 id はファイル名と同じ 4 桁ゼロ埋めの文字列にする。
 見出しは英語、タイトルと本文は日本語で書く。
 検討した案とその得失は Context の中に書き、案の節を別に作らない。
