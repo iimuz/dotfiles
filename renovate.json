@@ -92,6 +92,15 @@
       "matchDepNames": ["python"],
       "matchUpdateTypes": ["minor"],
       "enabled": false
+    },
+    {
+      "description": "Keep the mise Python patch update in the mise tools (patch) branch: with separateMinorPatch, Renovate prefixes the group slug of a patch update with patch-, which would open a separate PR. mise-tools-(patch) is the slug of the groupName mise tools (patch); change both together",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["python"],
+      "matchUpdateTypes": ["patch"],
+      "group": {
+        "branchTopic": "mise-tools-(patch)"
+      }
     }
   ]
 }
