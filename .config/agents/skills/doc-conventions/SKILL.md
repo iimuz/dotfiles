@@ -17,6 +17,6 @@ description: >-
      [revision.md](references/revision.md) を読む
 3. 扱う文書に応じて、ほかの skill も使う
    - 文書の本文を書く、直すときは doc-writing skill
-   - ADR を書くべきか判断するとき、ADR を書く、変えるときは adr skill
+   - ADR を書くべきか判断するとき、ADR を書く、変える、レビューするときは adr skill
    - 指示ファイル、スコープ条件付きのルール、skill の置き場所を決める、中身を書く、直すときは
      agent-instructions skill
