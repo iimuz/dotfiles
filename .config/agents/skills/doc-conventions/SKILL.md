@@ -15,7 +15,4 @@ description: >-
      [placement.md](references/placement.md) を読む
    - 既存の文書を整理するとき、文書の変更を含む PR をレビューするときは
      [revision.md](references/revision.md) を読む
-3. 扱う文書に応じて、ほかの skill も使う
-   - 文書の本文を書く、直すときは doc-writing skill
-   - ADR は adr skill
-   - 指示ファイル、スコープ条件付きのルール、skill は agent-instructions skill
+3. 文書の本文を書く、直すときは doc-writing skill も使う
