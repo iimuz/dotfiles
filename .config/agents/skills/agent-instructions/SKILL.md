@@ -66,4 +66,4 @@ flowchart LR
 ## 毎セッション読み込まれるファイル
 
 ルートと祖先の指示ファイル、paths を持たないスコープ条件付きのルール、skill の description を整理するときは、
-[startup-files.md](references/startup-files.md) の問いを各行に当てる。
+doc-conventions skill の文書の改訂の手順で進め、各行の行き先は [startup-files.md](references/startup-files.md) の問いで決める。
