@@ -60,8 +60,9 @@ design のファイルに書く部分と builder check の手順は brainstormin
 
 plan に ADR や設計文書を作る task があるときは、writing-plans の既定どおり、plan にその文書の完成文を
 入れる。承認後に実装する側は plan の文を写すので、文書の内容を規約に照らす場は plan を書く時点になる。
-plan を書く側は、完成文を書く前に doc-conventions を読み、ユーザーにレビューを頼む前に完成文を
-doc-conventions で照合する。照合の観点は doc-conventions に従い、ここには書かない。
+plan を書く側は、完成文を書く前に文書の規約の skill を読み、ユーザーにレビューを頼む前に完成文を
+それで照合する。読むのは doc-writing と、設計文書なら載せる内容を決める doc-conventions、ADR なら adr である。
+照合の観点はそれらの skill に従い、ここには書かない。
 
 ## 作業場所と統合
 
