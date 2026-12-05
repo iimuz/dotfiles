@@ -1,14 +1,13 @@
 ---
 name: agent-instructions
 description: >-
-  CLAUDE.md や AGENTS.md などの指示ファイル、スコープ条件付きのルール、skill のどれに何を置くかを決めるとき、それらを書くときに使う。
-  エージェントごとの読み込みの時機を扱う。
+  CLAUDE.md や AGENTS.md などの指示ファイル、スコープ条件付きのルール、skill のどれに何を置くかを決めるとき、それらを書くとき、エージェントがそれらを読み込む時機を確かめるときに使う。
 ---
 
 # agent-instructions
 
-リポジトリの規約と食い違う点はリポジトリの規約に従う。
-本文は doc-writing skill に従って書く。
+リポジトリの規約と食い違う点はそちらに従う。
+文章は doc-writing skill に従って書く。
 
 ## 置き場所
 
@@ -29,5 +28,5 @@ description: >-
   - paths で読み分ける仕組みの無いエージェント (Codex など) のために、ルートの指示ファイルに「この条件のファイルを扱うときは、このファイルを読む」という 1 行の案内を置く。
     案内には条件とパスだけを書き、ルールの中身を写さない
 - skill の置き場所 (Claude Code は `.claude/skills/`、Codex は `.agents/skills/`): 3 ステップ以上の手順と、skill が実行する規則。
-  SKILL.md は概要と目次にし、詳細は references/ へ 1 段だけ下げる。
+  SKILL.md には毎回要る内容と目次を置き、場面によってしか要らない詳細は references/ へ 1 段だけ下げる。
   SKILL.md は 500 行以下
