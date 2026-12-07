@@ -187,6 +187,7 @@ function link_agent_skills() {
   local -r claude_skills=(
     diagram
     doc-conventions
+    doc-writing
     gh-ops
     gh-pr-resolve
     gh-pr-review
@@ -198,6 +199,7 @@ function link_agent_skills() {
   )
   local -r codex_skills=(
     doc-conventions
+    doc-writing
     gh-ops
     gh-pr-stack
     git-commit
