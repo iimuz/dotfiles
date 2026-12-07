@@ -10,7 +10,7 @@ PR の既存のレビュースレッドに返信する。
 返信が誰の言葉かで、手順が分かれる。
 
 - ユーザーの指摘、指示、判断を伝える返信は、文面を会話で見せ、ユーザーが OK と言ってから `reply_review.sh` に `--human-checked` を付けて実行する。
-  `--human-checked` は、ユーザーが会話で確かめたことを示す署名を本文の最後に足す
+  `--human-checked` はユーザーが会話で確かめたことを示す署名を本文の最後に足す
 - エージェントが自分の作業を報告する返信 (直した内容、変更しない理由) は、文面を見せずに `reply_review.sh` を `--human-checked` を付けずに実行する。
   ユーザーが返信を頼んだときだけ出す
 
@@ -23,7 +23,7 @@ PR の既存のレビュースレッドに返信する。
 
 返信するアカウントの pending review が PR に残っていると、GitHub は返信を拒み、`reply_review.sh` は `http_status` が 422 の `gh_api_failed` を返す。
 422 は本文の検証の失敗など、ほかの原因でも返るので、原因を伝える前に `stderr` を読み、pending review が残っているかを確かめる。
-pending review は、その持ち主のアカウントにだけ見える。
+pending review はその持ち主のアカウントにだけ見える。
 
 ```bash
 gh api "repos/<owner>/<repo>/pulls/<number>/reviews" --paginate \
@@ -34,7 +34,7 @@ pending review が原因のときは、再実行せず、pending review を subm
 
 ## 返信先のコメントの id
 
-`--comment-id` には、スレッドの最初のコメントの id を渡す。
+`--comment-id` にはスレッドの最初のコメントの id を渡す。
 GitHub は返信への返信を受け付けない。
 
 ```bash
@@ -56,7 +56,7 @@ bash "${SKILL_DIR}/scripts/reply_review.sh" \
 EOF
 ```
 
-`--human-checked` を付けると、本文の最後に、空行を 1 つ挟んで次の署名の行を足す。
+`--human-checked` を付けると、本文の最後に空行を 1 つ挟んで次の署名の行を足す。
 
 ```text
 <sub>👤 Checked by a human · drafted by an AI agent</sub>

@@ -99,5 +99,5 @@ aws s3 ls | awk '{print $3}'
 - `[ACCOUNT].[REGION].console.aws.amazon.com` というホストの前置きは IAM Identity Center (SSO) の形。
   素の `<region>.console.aws.amazon.com` でも動くが、アカウントが暗黙に切り替わるので、明示する形を使う
 - click は AWS にサインイン済みであることを前提にする。サインインしていなければ SSO のログイン画面が挟まる
-- URL に埋め込む ARN は、描画側やブラウザによっては `:` と `/` の URL エンコードが要る
+- URL に埋め込む ARN は描画側やブラウザによっては `:` と `/` の URL エンコードが要る
 - GitHub の README では click のリンクをたどれない

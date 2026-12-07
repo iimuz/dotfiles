@@ -8,7 +8,7 @@ description: >-
 
 ## 概要
 
-subagent を dispatch した main agent は、orchestrator と検証者を務める。
+subagent を dispatch した main agent は orchestrator と検証者を務める。
 計画を立て、dispatch し、返答を評価し、決定的な根拠を確かめ、次の一手を決める。
 
 この skill はすべての subagent の dispatch に掛かる契約を定める。役割は割り当てない。
@@ -34,7 +34,7 @@ subagent への prompt には次をすべて含める。
 - return format: 下のテンプレートを prompt に貼る
 
 1 つの subagent には 1 つの goal と 1 つの scope を渡す。
-edit-allowed の subagent は、自分の変更に絞ったテストを足して実行してよい。
+edit-allowed の subagent は自分の変更に絞ったテストを足して実行してよい。
 根拠の無い defect fix は dispatch しない。先に read-only の subagent で原因を特定するか、ユーザーに尋ねる。
 作業の途中から委譲するときは、それまでに確かめた事実と否定した仮説を dispatch の evidence に書いて渡す。
 

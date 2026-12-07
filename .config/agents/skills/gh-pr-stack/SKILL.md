@@ -1,17 +1,17 @@
 ---
 name: gh-pr-stack
 description: >-
-  stacked PR で、parent PR が更新されたとき、マージされたとき、GitHub 上で stack が rebase されたときに、
+  stacked PR で parent PR が更新されたとき、マージされたとき、GitHub 上で stack が rebase されたときに、
   自分の PR の branch をそれに合わせて rebase するのに使う。
 ---
 
 # gh-pr-stack
 
 stacked PR で parent PR が変わったときに、自分の PR の branch を rebase し直す。
-parent PR は、head branch が自分の PR の base branch になっている PR を指す。
+parent PR は head branch が自分の PR の base branch になっている PR を指す。
 
-扱うのは、この worktree で checkout している自分の branch だけである。
-parent の branch は、それを checkout している worktree の担当なので触らず、`origin/<parent の branch>` だけを見る。
+扱うのはこの worktree で checkout している自分の branch だけである。
+parent の branch はそれを checkout している worktree の担当なので触らず、`origin/<parent の branch>` だけを見る。
 `gh stack rebase` と `gh stack sync` は stack の全 branch をまとめて rebase するので使わない。
 
 ## 流れ
@@ -53,7 +53,7 @@ parent PR のマージの後に GitHub が自分の PR の base branch を付け
    git rev-parse origin/<自分の branch>
    ```
 
-2. remote にしか無いコミットを、変更の中身と一緒に見る。
+2. remote にしか無いコミットを変更の中身と一緒に見る。
    無ければ「new base と old base を決める」へ進む。
 
    ```bash
@@ -76,7 +76,7 @@ parent PR のマージの後に GitHub が自分の PR の base branch を付け
    fork-point が何も返さなければ、止まってユーザーに伝える。
 
 5. 取り込んだ結果を確かめる。
-   remote の上に、ローカルにしか無かったコミットだけが並んでいればよい。
+   remote の上にローカルにしか無かったコミットだけが並んでいればよい。
 
    ```bash
    git log origin/<自分の branch>..HEAD
@@ -100,7 +100,7 @@ parent PR のマージの後に GitHub が自分の PR の base branch を付け
    ```
 
 3. old base を決める。
-   old base は、自分の branch がいま載っている parent のコミットである。
+   old base は自分の branch がいま載っている parent のコミットである。
    parent PR がマージ済みで、HEAD が parent の head のコミットを含むなら、それが old base になる。
    それ以外は次で探す。
 
@@ -128,15 +128,15 @@ parent PR のマージの後に GitHub が自分の PR の base branch を付け
    git diff -U0 <old base> HEAD
    ```
 
-2. 重なる行ごとに、自分のコードにも同じ修正が要るかを決める。
+2. 重なる行ごとに自分のコードにも同じ修正が要るかを決める。
    要るときは、PR が draft かどうかで入れ方を変える。
-   - draft でない: レビュアーが読んだコミットを変えないように、rebase の前に、新しいコミットとしていまの branch の一番上に足す。
+   - draft でない: レビュアーが読んだコミットを変えないように、rebase の前に新しいコミットとしていまの branch の一番上に足す。
    - draft: 「rebase する」で conflict を解くときに、自分のコードへ同じ修正を当てた形にしてよい。
-     修正は、その行を入れた既存のコミットに入る。
+     修正はその行を入れた既存のコミットに入る。
 
 ## rebase する
 
-1. new base の上に、自分のコミットだけを載せ直す。
+1. new base の上に自分のコミットだけを載せ直す。
 
    ```bash
    git rebase --onto <new base> <old base>
@@ -150,7 +150,7 @@ parent PR のマージの後に GitHub が自分の PR の base branch を付け
    - `git checkout --theirs <file>` は使わない。
      ファイルごと置き換わり、conflict していない hunk の new base 側の変更まで消える。
 3. 解いたファイルを add して、rebase を続ける。
-   `GIT_EDITOR=true` は、コミットメッセージの editor を開かずに続けるために付ける。
+   `GIT_EDITOR=true` はコミットメッセージの editor を開かずに続けるために付ける。
 
    ```bash
    git add <file>
@@ -160,7 +160,7 @@ parent PR のマージの後に GitHub が自分の PR の base branch を付け
 ## 結果を確かめる
 
 1. 次の 2 つの diff が同じ変更になっているかを見る。
-   違ってよいのは、自分のコードに当てた同じ修正の分だけである。
+   違ってよいのは自分のコードに当てた同じ修正の分だけである。
 
    ```bash
    git diff -U0 <控えた HEAD> HEAD

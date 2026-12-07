@@ -18,7 +18,7 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
 
 ## 手順
 
-SKILL_DIR は、この skill の SKILL.md があるディレクトリの絶対パスとする。
+SKILL_DIR はこの skill の SKILL.md があるディレクトリの絶対パスとする。
 エージェントが示すこの skill のディレクトリか、SKILL.md のパスから決める。
 
 1. リポジトリの外に一時ディレクトリを作り、確かめる図を含む Markdown ファイルをコピーする。
@@ -51,7 +51,7 @@ SKILL_DIR は、この skill の SKILL.md があるディレクトリの絶対�
    - `ok N`: N 個の図がすべて描画された
    - `error: <番号>: <メッセージ>`: その番号の図 (ファイルの上から数えた順) が描画されなかった。
      title には最初に失敗した図だけが出る
-   - 図ごとの結果は `summary` に出る。`flowchart` では、`nodes` が定義したノードの数と、
+   - 図ごとの結果は `summary` に出る。`flowchart` では `nodes` が定義したノードの数と、
      `edges` が辺の数 (見えない辺 `~~~` を含む) と合うかを見る。ほかの図種では `nodes` と `edges` を見ない
 
    ```bash
@@ -87,6 +87,6 @@ SKILL_DIR は、この skill の SKILL.md があるディレクトリの絶対�
 
 ## ページ
 
-[render-check.html](render-check.html) は、`src` で Markdown のファイル名を、`v` で Mermaid のバージョンを受け取り、
+[render-check.html](render-check.html) は `src` で Markdown のファイル名を、`v` で Mermaid のバージョンを受け取り、
 ファイルの中の `mermaid` のコードフェンスを上から順に描画する。
 フェンスは CommonMark のパーサーの markdown-it で抜き出すので、字下げしたコードブロックと HTML コメントの中のフェンスは図に数えない。
