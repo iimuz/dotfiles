@@ -1,6 +1,6 @@
 # テンプレート
 
-Mermaid の `flowchart LR` で AWS の構成図を書くときに写すテンプレート。
+Mermaid の `flowchart LR` で AWS の構成図を書くときにコピーするテンプレート。
 
 ## アイコンのノードの一般形
 
