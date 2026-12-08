@@ -116,15 +116,6 @@
             "command": "\"$HOME/.claude/hooks/notify.sh\" stop"
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.config/agents/hooks/orca-board.py\"",
-            "timeout": 10
-          }
-        ]
       }
     ]
   },
