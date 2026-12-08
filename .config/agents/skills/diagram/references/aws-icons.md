@@ -9,7 +9,7 @@ AWS と他社のアイコンの URL。ノードのラベルの `<img>` の `src`
 - 抽象的な記号: `https://api.iconify.design/material-symbols/<name>.svg`
 
 名前が分からないときは `https://api.iconify.design/search?query=<語>&prefix=<パック>` で探す。
-パックは、AWS と他社のロゴなら `logos`、抽象的な記号なら `material-symbols` にする。
+パックは AWS と他社のロゴなら `logos`、抽象的な記号なら `material-symbols` にする。
 `icons` に `logos:aws-route53` のような `<パック>:<名前>` が返る。
 
 表に無い URL を使う前に、`curl -s -o /dev/null -w '%{http_code}\n' <URL>` が `200` を返すことを確かめる。

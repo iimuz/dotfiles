@@ -8,7 +8,7 @@ description: >-
 
 ## 概要
 
-subagent を dispatch した main agent は、orchestrator と検証者を務める。
+subagent を dispatch した main agent は orchestrator と検証者を務める。
 計画を立て、dispatch し、返答を評価し、決定的な根拠を確かめ、次の一手を決める。
 
 この skill はすべての subagent の dispatch に掛かる契約を定める。役割は割り当てない。
@@ -28,13 +28,13 @@ subagent への prompt には次をすべて含める。
 - 文書 (skill、rules、ADR、設計文書) を書く、または変える goal では、書く前に読む skill を名前で指示する。
   doc-writing は必ず含め、ADR なら adr、指示ファイル、rules、skill なら agent-instructions を加え、
   何をどこに置くかを subagent が決めるなら doc-conventions も加える。
-  subagent は skill を自分で呼べるが、plan の文をファイルに写すだけの task は文書を書いているとは感じにくく、
+  subagent は skill を自分で呼べるが、plan の文をファイルにコピーするだけの task は文書を書いているとは感じにくく、
   自分からは呼ばない。そのためこの task でも指示を省かない
 - success signal: 作業を完了とみなすために成り立つべきこと
 - return format: 下のテンプレートを prompt に貼る
 
 1 つの subagent には 1 つの goal と 1 つの scope を渡す。
-edit-allowed の subagent は、自分の変更に絞ったテストを足して実行してよい。
+edit-allowed の subagent は自分の変更に絞ったテストを足して実行してよい。
 根拠の無い defect fix は dispatch しない。先に read-only の subagent で原因を特定するか、ユーザーに尋ねる。
 作業の途中から委譲するときは、それまでに確かめた事実と否定した仮説を dispatch の evidence に書いて渡す。
 
