@@ -46,8 +46,3 @@ _load_module(
     "config.claude.statusline",
     _PROJECT_ROOT / ".config" / "claude" / "statusline.py",
 )
-
-_load_module(
-    "config.agents.hooks.orca_board",
-    _PROJECT_ROOT / ".config" / "agents" / "hooks" / "orca-board.py",
-)
