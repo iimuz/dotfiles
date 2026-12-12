@@ -3,14 +3,14 @@
 [tools]
 "aqua:quarylabs/sqruff" = "0.44.0"
 awscli = { version = "2.42.1", symlink_bins = "true" }
-cargo-binstall = "1.28.0"
+cargo-binstall = "1.29.0"
 "cargo:tree-sitter-cli" = "0.27.2" # for neovim
 claude = "2.1.330"
 codex = "0.169.0"
-cspell = "10.5.2"
-delta = "0.21.2"
+cspell = "10.6.0"
+delta = "0.22.0"
 fzf = "0.75.0"
-gh = "2.105.0"
+gh = "2.106.0"
 go = "1.27.4"
 # aqua の登録は go install 形式で mise の aqua backend が扱えないため go backend を使う
 "go:golang.org/x/tools/gopls" = "0.24.0"
@@ -25,14 +25,14 @@ node = "24.22.3"
 "npm:@tobilu/qmd" = "2.9.0" # 日本語 FTS には 2.5.3 以降が必要 (2.5.3-2.8.3 間の中間版は CJK 再構築にバグあり)
 "npm:@vtsls/language-server" = "0.3.0"
 "npm:bash-language-server" = "5.8.1"
-"npm:ccusage" = "20.0.51" # for claude code
+"npm:ccusage" = "20.1.2" # for claude code
 "npm:eslint_d" = "15.1.1"
 "npm:neovim" = "5.5.0" # for neovim
 "npm:pyright" = "1.1.414"
 "npm:yaml-language-server" = "2.0.0"
 "pipx:awslabs.aws-documentation-mcp-server" = "1.2.6"
 "pipx:pynvim" = "0.6.0" # for neovim
-pnpm = "12.22.0"
+pnpm = "12.24.0"
 prettier = "3.10.1"
 python = "3.14.8"
 ripgrep = "15.2.0"
