@@ -35,7 +35,7 @@ node = "24.22.3"
 pnpm = "12.22.0"
 prettier = "3.10.1"
 python = "3.14.8"
-ripgrep = "15.2.0"
+ripgrep = "16.0.0"
 ruff = "0.17.6"
 # rust-analyzer は rustup の proxy が PATH に先に見つかるため、aqua ではなく component で入れる
 rust = { version = "1.100.0", components = "rust-analyzer" }
