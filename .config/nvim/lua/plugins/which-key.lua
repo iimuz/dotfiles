@@ -29,7 +29,6 @@ return {
 			{ "<Leader>d", group = "Diffview" },
 			{ "<Leader>f", group = "File" },
 			{ "<Leader>g", group = "GitSigns" },
-			-- <Leader>hはmakrdown-hop-linksで利用しているため、ここでは利用しない
 			{ "<Leader>K", group = "TreeSitter" }, -- Tree = 木 = [K]i
 			{ "<Leader>l", group = "LSP" }, -- 全てではないが一部のLeaderキーを設定するためLSPで利用
 			{ "<Leader>L", "<cmd>Lazy<CR>", desc = "⭐︎Lazy: Show Lazy UI." }, -- 全体の管理なので元の所で設定する方法がわからないのでここに記載
