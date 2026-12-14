@@ -6,7 +6,7 @@ awscli = { version = "2.42.5", symlink_bins = "true" }
 cargo-binstall = "1.29.0"
 "cargo:tree-sitter-cli" = "0.27.2" # for neovim
 claude = "2.1.332"
-codex = "0.169.0"
+codex = "0.177.3"
 cspell = "10.6.0"
 delta = "0.23.0"
 fzf = "0.75.0"
