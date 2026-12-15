@@ -60,6 +60,9 @@ if type claude >/dev/null 2>&1; then
   claude plugin install "deploy-on-aws@agent-plugins-for-aws"
   claude plugin disable "deploy-on-aws@agent-plugins-for-aws"
 
+  claude plugin marketplace add "cursor/plugins"
+  claude plugin install "pstack@cursor-plugins"
+
   # Setup playwright-cli skills
   # 同梱スキルは CLI のバージョンに連動するため、リポジトリで管理せず毎回生成する
   if type playwright-cli >/dev/null 2>&1; then
