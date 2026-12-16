@@ -55,7 +55,35 @@ return {
 	"dlyongemallo/diffview-plus.nvim",
 	version = "*",
 	enabled = true,
-	opts = { hooks = { view_closed = on_view_closed } },
+	opts = {
+		view = {
+			default = { layout = "diff1_plain" },
+			file_history = { layout = "diff1_inline" },
+			cycle_layouts = { default = { "diff1_plain", "diff2_horizontal", "diff1_inline" } },
+		},
+		keymaps = {
+			-- diff1_plain は窓が 1 つで、Neovim 本来の ]c が動かないので gitsigns の hunk 移動に置き換える。
+			diff1 = {
+				{
+					"n",
+					"]c",
+					function()
+						require("gitsigns").nav_hunk("next")
+					end,
+					{ desc = "GitSigns: Next hunk." },
+				},
+				{
+					"n",
+					"[c",
+					function()
+						require("gitsigns").nav_hunk("prev")
+					end,
+					{ desc = "GitSigns: Previous hunk." },
+				},
+			},
+		},
+		hooks = { view_closed = on_view_closed },
+	},
 	cmd = { "DiffviewOpen", "DiffviewFileHistory" },
 	keys = {
 		{
