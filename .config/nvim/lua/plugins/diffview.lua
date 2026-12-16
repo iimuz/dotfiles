@@ -134,19 +134,36 @@ local function on_view_closed(view)
 	set_active(current or review_views[#review_views])
 end
 
--- 削除したファイルは diff1_plain だと空になり、diff1_raw は巡回の途中に戻せないので、
--- 左右比較と、削除前の行を出す diff1_inline を行き来する。
+local cycle_names = { "diff1_plain", "diff2_horizontal", "diff1_inline" }
+-- 追加や削除したファイルは diff1_plain だと片側が空になり、diff1_raw は巡回の途中に戻せないので、
+-- 左右比較と、片側の内容を 1 つの窓に出す diff1_inline を行き来する。
+local one_sided_cycle_names = { "diff2_horizontal", "diff1_inline" }
+
+local function is_one_sided(entry)
+	return entry.status == "A" or entry.status == "?" or entry.status == "D"
+end
+
+-- Diffview の既定の巡回は全ファイルを同じレイアウトに変え、片側だけのファイルも diff1_plain にして空にするので、
+-- 片側だけのファイルには diff1_plain の代わりに diff1_inline を使う。
 local function cycle_layout()
 	local view = require("diffview.lib").get_current_view()
-	local entry = view and view.cur_entry
-	if not entry or entry.status ~= "D" then
+	local DiffView = require("diffview.scene.views.diff.diff_view").DiffView
+	local cur = view and view:instanceof(DiffView) and view.cur_entry
+	if not cur or cur.kind == "conflicting" then
 		require("diffview.actions").cycle_layout()
 		return
 	end
-	local Diff2Hor = require("diffview.scene.layouts.diff_2_hor").Diff2Hor
-	local Diff1Inline = require("diffview.scene.layouts.diff_1_inline").Diff1Inline
-	entry:convert_layout(entry.layout:instanceof(Diff2Hor) and Diff1Inline or Diff2Hor)
-	view:set_file(entry, false)
+	local config = require("diffview.config")
+	local names = is_one_sided(cur) and one_sided_cycle_names or cycle_names
+	local idx = vim.iter(ipairs(names)):find(function(_, name)
+		return cur.layout.name == name
+	end) or 0
+	local target = names[idx % #names + 1]
+	for _, entry in ipairs(vim.list_extend(vim.list_slice(view.panel.files.working), view.panel.files.staged)) do
+		local name = (target == "diff1_plain" and is_one_sided(entry)) and "diff1_inline" or target
+		entry:convert_layout(config.name_to_layout(name))
+	end
+	view:set_file(cur, false)
 end
 
 local cycle_layout_map = { "n", "g<C-x>", cycle_layout, { desc = "Cycle through available layouts" } }
