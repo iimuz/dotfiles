@@ -3,6 +3,15 @@
 --
 -- gitの変更点を可視化
 
+-- Neovim 本来の ]c は、同じタブに diff の窓が 2 つ以上あるときだけ動く。
+-- diffview の diff1_plain は diff の窓が 1 つしかないので、gitsigns の hunk 移動を使う。
+local function in_vimdiff()
+	local diff_wins = vim.tbl_filter(function(win)
+		return vim.wo[win].diff
+	end, vim.api.nvim_tabpage_list_wins(0))
+	return vim.wo.diff and #diff_wins > 1
+end
+
 return {
 	"lewis6991/gitsigns.nvim",
 	event = { "BufRead", "BufNewFile" },
@@ -49,7 +58,7 @@ return {
 		{
 			"<Leader>gn",
 			function()
-				if vim.wo.diff then
+				if in_vimdiff() then
 					vim.cmd.normal({ "]c", bang = true })
 				else
 					require("gitsigns").nav_hunk("next")
@@ -60,7 +69,7 @@ return {
 		{
 			"<Leader>gN",
 			function()
-				if vim.wo.diff then
+				if in_vimdiff() then
 					vim.cmd.normal({ "[c", bang = true })
 				else
 					require("gitsigns").nav_hunk("prev")
