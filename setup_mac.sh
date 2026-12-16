@@ -47,6 +47,9 @@ if type claude >/dev/null 2>&1; then
   # Setup MCP
   # qmd の rerank を使う検索は HTTP の MCP の既定の 60 秒を超えるので timeout を延ばす
   add_claude_mcp qmd '{"type":"http","url":"http://localhost:8181/mcp","timeout":180000}'
+  # AWS MCP Server はドキュメントを引くためだけに使う。アカウントは aws-config.sh の read-only プロファイルで
+  # Bash の aws から読むので、--read-only で run_script を隠す。--skip-auth は資格情報の無い端末でも起動させる
+  add_claude_mcp aws-mcp '{"type":"stdio","command":"mcp-proxy-for-aws-cli","args":["https://aws-mcp.us-east-1.api.aws/mcp","--read-only","--skip-auth"]}'
 
   # Setup Plugins
   claude plugins install --scope user gopls-lsp
@@ -55,10 +58,6 @@ if type claude >/dev/null 2>&1; then
   claude plugins install --scope user rust-analyzer-lsp
   claude plugins install --scope user typescript-lsp
   claude plugins install --scope user superpowers@claude-plugins-official
-
-  claude plugin marketplace add "awslabs/agent-plugins"
-  claude plugin install "deploy-on-aws@agent-plugins-for-aws"
-  claude plugin disable "deploy-on-aws@agent-plugins-for-aws"
 
   claude plugin marketplace add "cursor/plugins"
   claude plugin install "pstack@cursor-plugins"
