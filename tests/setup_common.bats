@@ -75,7 +75,7 @@ setup() {
   [ "$(cat "$dst")" = "existing" ]
 }
 
-# --- create_hardlink ---
+# --- apply_claude_settings ---
 
 # Reads a file's inode number. Portable across GNU stat (Linux, `-c`) and
 # BSD stat (macOS, `-f`).
@@ -83,52 +83,83 @@ get_inode() {
   stat -c %i "$1" 2>/dev/null || stat -f %i "$1"
 }
 
-@test "create_hardlink: creates a hard link from src to dst" {
-  local src="$BATS_TEST_TMPDIR/src_file"
-  local dst="$BATS_TEST_TMPDIR/dst_link"
-  echo "content" >"$src"
+@test "apply_claude_settings: creates a missing dst and its parents from src" {
+  local src="$BATS_TEST_TMPDIR/src.json"
+  local dst="$BATS_TEST_TMPDIR/a/b/settings.json"
+  echo '{"model":"opus","env":{"A":"1"}}' >"$src"
 
-  run create_hardlink "$src" "$dst"
+  run apply_claude_settings "$src" "$dst"
   [ "$status" -eq 0 ]
-  [ -e "$dst" ]
-  [ ! -L "$dst" ]
-  # Hard link shares inode
-  local src_inode dst_inode
-  src_inode=$(get_inode "$src")
-  dst_inode=$(get_inode "$dst")
-  [ "$src_inode" = "$dst_inode" ]
+  [ "$(jq -cS . "$dst")" = '{"env":{"A":"1"},"model":"opus"}' ]
 }
 
-@test "create_hardlink: auto-creates missing parent directories of dst" {
-  local src="$BATS_TEST_TMPDIR/src_file"
-  local dst="$BATS_TEST_TMPDIR/a/b/c/dst_link"
-  echo "content" >"$src"
+@test "apply_claude_settings: keeps keys and nested keys that only dst has" {
+  local src="$BATS_TEST_TMPDIR/src.json"
+  local dst="$BATS_TEST_TMPDIR/settings.json"
+  echo '{"env":{"R":"repo"}}' >"$src"
+  echo '{"remoteControlAtStartup":true,"env":{"L":"local"},"hooks":{"Stop":[{"hooks":[]}]}}' >"$dst"
 
-  run create_hardlink "$src" "$dst"
+  run apply_claude_settings "$src" "$dst"
   [ "$status" -eq 0 ]
-  [ -e "$dst" ]
-  local src_inode dst_inode
-  src_inode=$(get_inode "$src")
-  dst_inode=$(get_inode "$dst")
-  [ "$src_inode" = "$dst_inode" ]
+  [ "$(jq -cS . "$dst")" = '{"env":{"L":"local","R":"repo"},"hooks":{"Stop":[{"hooks":[]}]},"remoteControlAtStartup":true}' ]
 }
 
-@test "create_hardlink: returns 0 and does not modify existing dst" {
-  local src="$BATS_TEST_TMPDIR/src_file"
-  local dst="$BATS_TEST_TMPDIR/existing_dst"
-  echo "content" >"$src"
-  echo "existing" >"$dst"
-  local original_inode
-  original_inode=$(get_inode "$dst")
+@test "apply_claude_settings: src wins for the keys it declares and replaces arrays" {
+  local src="$BATS_TEST_TMPDIR/src.json"
+  local dst="$BATS_TEST_TMPDIR/settings.json"
+  echo '{"model":"opus","permissions":{"allow":["c"]}}' >"$src"
+  echo '{"model":"sonnet","permissions":{"allow":["a","b"],"defaultMode":"auto"}}' >"$dst"
 
-  run create_hardlink "$src" "$dst"
+  run apply_claude_settings "$src" "$dst"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"already exist"* ]]
-  # dst unchanged: same inode, same content
-  local dst_inode
-  dst_inode=$(get_inode "$dst")
-  [ "$dst_inode" = "$original_inode" ]
-  [ "$(cat "$dst")" = "existing" ]
+  [ "$(jq -cS . "$dst")" = '{"model":"opus","permissions":{"allow":["c"],"defaultMode":"auto"}}' ]
+}
+
+@test "apply_claude_settings: prints what it changes and nothing on a second run" {
+  local src="$BATS_TEST_TMPDIR/src.json"
+  local dst="$BATS_TEST_TMPDIR/settings.json"
+  echo '{"model":"opus"}' >"$src"
+  printf '{\n  "model": "sonnet"\n}\n' >"$dst"
+
+  run apply_claude_settings "$src" "$dst"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'-  "model": "sonnet"'* ]]
+  [[ "$output" == *'+  "model": "opus"'* ]]
+  local first
+  first=$(cat "$dst")
+
+  run apply_claude_settings "$src" "$dst"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ "$(cat "$dst")" = "$first" ]
+}
+
+@test "apply_claude_settings: replaces a hard link to src without changing src" {
+  local src="$BATS_TEST_TMPDIR/src.json"
+  local dst="$BATS_TEST_TMPDIR/settings.json"
+  echo '{"model":"opus"}' >"$src"
+  ln "$src" "$dst"
+  local before
+  before=$(cat "$src")
+
+  run apply_claude_settings "$src" "$dst"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$src")" = "$before" ]
+  [ "$(get_inode "$src")" != "$(get_inode "$dst")" ]
+  [ "$(jq -cS . "$dst")" = '{"model":"opus"}' ]
+}
+
+@test "apply_claude_settings: fails and leaves dst alone when dst is not JSON" {
+  local src="$BATS_TEST_TMPDIR/src.json"
+  local dst="$BATS_TEST_TMPDIR/dir/settings.json"
+  mkdir -p "$BATS_TEST_TMPDIR/dir"
+  echo '{"model":"opus"}' >"$src"
+  echo '{"model":' >"$dst"
+
+  run apply_claude_settings "$src" "$dst"
+  [ "$status" -ne 0 ]
+  [ "$(cat "$dst")" = '{"model":' ]
+  [ "$(ls "$BATS_TEST_TMPDIR/dir")" = "settings.json" ]
 }
 
 # --- create_copy ---

@@ -25,6 +25,25 @@ if [ -d ".git" ]; then
 fi
 '''
 
+[tasks."claude:apply"]
+description = "dotfiles の Claude Code の settings.json を ~/.claude/settings.json に重ねる"
+run = '''
+#!/usr/bin/env bash
+set -eu
+source lib/setup-common.sh
+apply_claude_settings .config/claude/settings.json "$HOME/.claude/settings.json"
+'''
+
+# hooks は Orca が書くので除く。dotfiles から消したキーと、Claude Code で変えて dotfiles に戻したい値がここに出る。
+[tasks."claude:drift"]
+description = "dotfiles と ~/.claude/settings.json の差分を出す"
+run = '''
+#!/usr/bin/env bash
+set -eu
+diff -u --label dotfiles <(jq -S . .config/claude/settings.json) \
+  --label local <(jq -S 'del(.hooks)' "$HOME/.claude/settings.json") || [ $? -eq 1 ]
+'''
+
 [tasks."format:sh"]
 description = "shfmt でシェルスクリプトを整形（--check で崩れを検査）"
 usage = '''

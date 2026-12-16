@@ -44,6 +44,12 @@ Run `mise run format` and `mise run lint` after any modifications.
     custom-metrics snapshot (`~/.claude/runcat-usage.json`: 5h / 7d rate limits and the
     current-month ccusage cost). Register that file in RunCat Neo (Settings -> Metrics ->
     Custom Metrics; macOS only).
+    - `settings.json` is not linked: `setup_*.sh` and `mise run claude:apply` merge its keys into
+      the real `~/.claude/settings.json` (`apply_claude_settings`), keeping keys only the machine
+      has. Keys removed here stay on the machine; `mise run claude:drift` shows them and local
+      values worth copying back
+    - Do not add `hooks` to `settings.json`: Orca writes its hooks there. Hooks live in the
+      `dotfiles-hooks` plugin under `marketplace/`, which `setup_*.sh` registers
   - Other tool configs follow the same one-directory-per-tool pattern
 - `.claude/`: Claude Code runtime directory (settings.json, agents, commands/)
 - `mise.toml`: Tool versions and inline task definitions (`setup`, `format`,
