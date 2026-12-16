@@ -30,7 +30,8 @@ node = "24.22.3"
 "npm:neovim" = "5.5.0" # for neovim
 "npm:pyright" = "1.1.414"
 "npm:yaml-language-server" = "2.0.0"
-"pipx:awslabs.aws-documentation-mcp-server" = "1.2.7"
+# for claude code。登録済みの MCP は setup で書き換わらないので、版は MCP の定義 (uvx) でなくここで固定する
+"pipx:mcp-proxy-for-aws-cli" = "2.0.1"
 "pipx:pynvim" = "0.6.0" # for neovim
 pnpm = "12.24.0"
 prettier = "3.10.1"
