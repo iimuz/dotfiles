@@ -11,29 +11,42 @@ local active = nil
 -- change_base の global は、切り替え中に接続したバッファを元の比較元のまま残し、
 -- 別のリポジトリのバッファで止まると残りも切り替えないので、バッファごとに合わせる。
 -- 比較元を変えるのは PR のリポジトリのバッファだけにする。
-local function sync_buf(bufnr)
+local function sync_buf(bufnr, on_done)
 	local bcache = require("gitsigns.cache").cache[bufnr]
-	if not bcache then
-		return
-	end
-	local want = active and bcache.git_obj.repo.toplevel == active.root and active.base or nil
-	if bcache.git_obj.revision == want then
+	local want = bcache and active and bcache.git_obj.repo.toplevel == active.root and active.base or nil
+	if not bcache or bcache.git_obj.revision == want then
+		if on_done then
+			on_done()
+		end
 		return
 	end
 	vim.api.nvim_buf_call(bufnr, function()
-		require("gitsigns").change_base(want)
+		require("gitsigns").change_base(want, false, on_done)
 	end)
 end
 
-local function set_active(entry)
+-- on_done は接続済みのバッファすべての比較元を変え終えてから呼ぶ
+local function set_active(entry, on_done)
 	if entry == active then
+		if on_done then
+			on_done()
+		end
 		return
 	end
 	active = entry
-	for bufnr in pairs(require("gitsigns.cache").cache) do
-		sync_buf(bufnr)
+	local bufs = vim.tbl_keys(require("gitsigns.cache").cache)
+	local pending = #bufs + 1
+	local function done()
+		pending = pending - 1
+		if pending == 0 and on_done then
+			vim.schedule(on_done)
+		end
+	end
+	for _, bufnr in ipairs(bufs) do
+		sync_buf(bufnr, done)
 	end
 	require("gitsigns").toggle_word_diff(active ~= nil)
+	done()
 end
 
 -- 比較元を変えた後に接続したバッファも、最初の更新で比較元を合わせる
@@ -53,29 +66,51 @@ vim.api.nvim_create_autocmd("User", {
 local function git(args, cwd)
 	local result = vim.system(vim.list_extend({ "git" }, args), { text = true, cwd = cwd }):wait()
 	if result.code ~= 0 then
-		vim.notify(vim.trim(result.stderr), vim.log.levels.ERROR)
-		return nil
+		return nil, vim.trim(result.stderr)
 	end
 	return vim.trim(result.stdout)
 end
 
-local function open_pr_view(base_ref)
-	-- 作業ディレクトリがリポジトリの外でも、開いている view かファイルのリポジトリを使う
+local function notify_error(err)
+	vim.notify(err, vim.log.levels.ERROR)
+end
+
+-- 開いている view か表示中のファイルのリポジトリを使い、見つからなければ作業ディレクトリのリポジトリを使う
+local function find_root()
 	local current = require("diffview.lib").get_current_view()
 	local dir = current and current.adapter.ctx.toplevel or vim.fn.expand("%:p:h")
-	local root = git({ "rev-parse", "--show-toplevel" }, vim.fn.isdirectory(dir) == 1 and dir or nil)
-	local merge_base = root and git({ "merge-base", base_ref, "HEAD" }, root)
-	if not merge_base then
+	local root, err = git({ "rev-parse", "--show-toplevel" }, vim.fn.isdirectory(dir) == 1 and dir or nil)
+	if root then
+		return root
+	end
+	root = git({ "rev-parse", "--show-toplevel" })
+	if not root then
+		notify_error(err)
+	end
+	return root
+end
+
+local function open_pr_view(base_ref)
+	local root = find_root()
+	if not root then
 		return
 	end
-	vim.cmd("DiffviewOpen -C" .. vim.fn.fnameescape(root) .. " " .. merge_base .. "...HEAD --imply-local")
-	local entry = { view = require("diffview.lib").get_current_view(), base = merge_base, root = root }
-	review_views = vim.list_extend(vim.list_slice(review_views), { entry })
-	set_active(entry)
+	local merge_base, err = git({ "merge-base", base_ref, "HEAD" }, root)
+	if not merge_base then
+		notify_error(err)
+		return
+	end
+	-- view を開いた時点で、表示するファイルの印が PR 全体の差分になっているようにする
+	set_active({ base = merge_base, root = root }, function()
+		vim.cmd("DiffviewOpen -C" .. vim.fn.fnameescape(root) .. " " .. merge_base .. "...HEAD --imply-local")
+		local entry = { view = require("diffview.lib").get_current_view(), base = merge_base, root = root }
+		review_views = vim.list_extend(vim.list_slice(review_views), { entry })
+		set_active(entry)
+	end)
 end
 
 local function find_entry(view)
-	return vim.iter(review_views):find(function(entry)
+	return view and vim.iter(review_views):find(function(entry)
 		return entry.view == view
 	end)
 end
@@ -94,8 +129,27 @@ local function on_view_closed(view)
 	review_views = vim.tbl_filter(function(entry)
 		return entry.view ~= view
 	end, review_views)
-	set_active(review_views[#review_views])
+	-- :tabclose では移動先の view_enter が先に来るので、移動先が PR の view ならその比較元を残す
+	local current = find_entry(require("diffview.lib").get_current_view())
+	set_active(current or review_views[#review_views])
 end
+
+-- 削除したファイルは diff1_plain だと空になり、diff1_raw は巡回の途中に戻せないので、
+-- 左右比較と、削除前の行を出す diff1_inline を行き来する。
+local function cycle_layout()
+	local view = require("diffview.lib").get_current_view()
+	local entry = view and view.cur_entry
+	if not entry or entry.status ~= "D" then
+		require("diffview.actions").cycle_layout()
+		return
+	end
+	local Diff2Hor = require("diffview.scene.layouts.diff_2_hor").Diff2Hor
+	local Diff1Inline = require("diffview.scene.layouts.diff_1_inline").Diff1Inline
+	entry:convert_layout(entry.layout:instanceof(Diff2Hor) and Diff1Inline or Diff2Hor)
+	view:set_file(entry, false)
+end
+
+local cycle_layout_map = { "n", "g<C-x>", cycle_layout, { desc = "Cycle through available layouts" } }
 
 return {
 	"dlyongemallo/diffview-plus.nvim",
@@ -110,6 +164,9 @@ return {
 			cycle_layouts = { default = { "diff1_plain", "diff2_horizontal", "diff1_inline" } },
 		},
 		keymaps = {
+			view = { cycle_layout_map },
+			file_panel = { cycle_layout_map },
+			file_history_panel = { cycle_layout_map },
 			-- diff1_plain は窓が 1 つで、Neovim 本来の ]c が動かないので gitsigns の hunk 移動に置き換える。
 			diff1 = {
 				{
