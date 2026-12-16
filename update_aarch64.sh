@@ -31,6 +31,11 @@ if type orca-ide >/dev/null 2>&1 && type gh >/dev/null 2>&1; then
   orca-ide skills update --all
 fi
 
+if type claude >/dev/null 2>&1; then
+  claude plugin marketplace update cursor-plugins
+  claude plugin update pstack@cursor-plugins
+fi
+
 if type claude >/dev/null 2>&1 && type playwright-cli >/dev/null 2>&1; then
   playwright-cli install --skills --global
   playwright-cli install-browser chromium --with-deps

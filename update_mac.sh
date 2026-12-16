@@ -28,6 +28,10 @@ update_tools() {
   brew bundle cleanup --force --no-mas --file="$SCRIPT_DIR/.config/homebrew/Brewfile"
   # リポジトリの mise.toml が .env から GH_CONFIG_DIR を個人の gh の設定に解決するよう、リポジトリで実行する。
   (cd "$SCRIPT_DIR" && mise exec -- gh extension upgrade --all)
+  if type claude >/dev/null 2>&1; then
+    claude plugin marketplace update cursor-plugins
+    claude plugin update pstack@cursor-plugins
+  fi
 }
 
 # 消す場所は XDG_* や各ツールの設定から読まず、$HOME の下で名指しする。
