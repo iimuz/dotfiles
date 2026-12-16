@@ -7,6 +7,14 @@ return {
 	"dlyongemallo/diffview-plus.nvim",
 	version = "*",
 	enabled = true,
+	opts = {
+		view = {
+			default = { layout = "diff1_inline" },
+			file_history = { layout = "diff1_inline" },
+			cycle_layouts = { default = { "diff1_inline", "diff2_horizontal" } },
+			inline = { style = "overleaf" },
+		},
+	},
 	cmd = { "DiffviewOpen", "DiffviewFileHistory" },
 	keys = {
 		{
