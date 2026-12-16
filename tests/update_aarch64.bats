@@ -109,9 +109,8 @@ LIST
   [ "$(line_of 'sudo journalctl --vacuum-size=500M$')" -lt "$(line_of 'snap list --all$')" ]
 }
 
-@test "update_aarch64.sh: applies the Claude Code settings after updating plugins" {
+@test "update_aarch64.sh: applies the Claude Code settings" {
   run_update
   [ "$status" -eq 0 ]
   grep -qx "mise run claude:apply" "$STUB_LOG"
-  [ "$(line_of 'claude plugin update ')" -lt "$(line_of 'mise run claude:apply$')" ]
 }

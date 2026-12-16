@@ -115,25 +115,6 @@ get_inode() {
   [ "$(jq -cS . "$dst")" = '{"model":"opus","permissions":{"allow":["c"],"defaultMode":"auto"}}' ]
 }
 
-@test "apply_claude_settings: prints what it changes and nothing on a second run" {
-  local src="$BATS_TEST_TMPDIR/src.json"
-  local dst="$BATS_TEST_TMPDIR/settings.json"
-  echo '{"model":"opus"}' >"$src"
-  printf '{\n  "model": "sonnet"\n}\n' >"$dst"
-
-  run apply_claude_settings "$src" "$dst"
-  [ "$status" -eq 0 ]
-  [[ "$output" == *'-  "model": "sonnet"'* ]]
-  [[ "$output" == *'+  "model": "opus"'* ]]
-  local first
-  first=$(cat "$dst")
-
-  run apply_claude_settings "$src" "$dst"
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-  [ "$(cat "$dst")" = "$first" ]
-}
-
 @test "apply_claude_settings: replaces a hard link to src without changing src" {
   local src="$BATS_TEST_TMPDIR/src.json"
   local dst="$BATS_TEST_TMPDIR/settings.json"

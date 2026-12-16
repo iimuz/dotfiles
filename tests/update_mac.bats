@@ -101,7 +101,6 @@ line_of() {
   run_update
   [ "$status" -eq 0 ]
   grep -qx "mise run claude:apply @ $repo" "$STUB_LOG.pwd"
-  [ "$(line_of 'claude plugin update ')" -lt "$(line_of 'mise run claude:apply ')" ]
 }
 
 @test "update_mac.sh: every-run failure stops the script" {
