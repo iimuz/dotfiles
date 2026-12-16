@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 
-# Tests for .config/claude/hooks/notify.sh cmux/herdr/Orca guard behavior.
+# Tests for the dotfiles-hooks plugin notify.sh cmux/herdr/Orca guard behavior.
 
-NOTIFY_SH="$BATS_TEST_DIRNAME/../.config/claude/hooks/notify.sh"
+NOTIFY_SH="$BATS_TEST_DIRNAME/../.config/claude/marketplace/plugins/dotfiles-hooks/hooks/notify.sh"
 
 setup() {
   # Stub osascript that records its arguments instead of showing a dialog.

@@ -1,0 +1,5 @@
+{
+  "name": "dotfiles-hooks",
+  "description": "dotfiles の Claude Code の hook (gh と AWS の名義の切り替え、デスクトップ通知)",
+  "author": { "name": "iimuz" }
+}

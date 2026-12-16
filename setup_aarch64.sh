@@ -64,7 +64,6 @@ if type claude >/dev/null 2>&1; then
   create_symlink "$SCRIPT_DIR/.config/agents/AGENTS.md" "$HOME/.claude/CLAUDE.md"
   # settings.json は sandbox を on にした場合に symlink だと bubblewrap が起動できなくなるので hard link
   create_hardlink "$SCRIPT_DIR/.config/claude/settings.json" "$HOME/.claude/settings.json"
-  create_symlink "$SCRIPT_DIR/.config/claude/hooks" "$HOME/.claude/hooks"
   create_symlink "$SCRIPT_DIR/.config/claude/statusline.py" "$HOME/.claude/statusline.py"
   create_symlink "$SCRIPT_DIR/.config/sandbox-runtime/.srt-settings.json" "$HOME/.srt-settings.json"
 
@@ -85,6 +84,9 @@ if type claude >/dev/null 2>&1; then
 
   claude plugin marketplace add "cursor/plugins"
   claude plugin install "pstack@cursor-plugins"
+  # marketplace のパスは端末ごとに違うので、settings.json では宣言せず setup で登録する
+  claude plugin marketplace add "$SCRIPT_DIR/.config/claude/marketplace"
+  claude plugin install "dotfiles-hooks@iimuz-dotfiles"
 
   # Setup playwright-cli skills
   # 同梱スキルは CLI のバージョンに連動するため、リポジトリで管理せず毎回生成する
