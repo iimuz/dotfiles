@@ -27,6 +27,7 @@ STUB
   cat >"$STUB_BIN/snap" <<'STUB'
 #!/bin/bash
 echo "snap $*" >>"$STUB_LOG"
+echo "snap $* @ $PWD" >>"$STUB_LOG.pwd"
 if [ "$*" = "list --all" ]; then
   cat "$SNAP_LIST"
 fi
@@ -131,4 +132,17 @@ LIST
   run_update
   [ "$status" -eq 0 ]
   grep -qx "mise exec -- gh extension upgrade --all @ $repo" "$STUB_LOG.pwd"
+}
+
+@test "update_aarch64.sh: apt-get upgrade installs new dependencies" {
+  run_update
+  [ "$status" -eq 0 ]
+  grep -qx "sudo apt-get upgrade -y --with-new-pkgs" "$STUB_LOG"
+}
+
+@test "update_aarch64.sh: orca deb is downloaded in the repository" {
+  repo="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  run_update
+  [ "$status" -eq 0 ]
+  grep -q "^mise exec -- gh release download -R stablyai/orca .* @ $repo\$" "$STUB_LOG.pwd"
 }

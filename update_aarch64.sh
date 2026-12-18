@@ -12,7 +12,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 cd "$HOME"
 
 sudo apt-get update
-sudo apt-get upgrade -y
+# apt upgrade と同じく、新しい依存パッケージを要する更新 (カーネルのメタパッケージなど) を保留しないため。
+sudo apt-get upgrade -y --with-new-pkgs
 sudo apt-get clean
 sudo apt-get autoremove -y
 
@@ -31,7 +32,7 @@ fi
 # deb は自動更新されないので最新の release を入れ直す
 if type orca-ide >/dev/null 2>&1 && type gh >/dev/null 2>&1; then
   orca_deb=$(mktemp --suffix=.deb)
-  gh release download -R stablyai/orca -p 'orca-ide_*_arm64.deb' -O "$orca_deb" --clobber
+  (cd "$SCRIPT_DIR" && mise exec -- gh release download -R stablyai/orca -p 'orca-ide_*_arm64.deb' -O "$orca_deb" --clobber)
   sudo apt-get install -y "$orca_deb"
   rm -f "$orca_deb"
   # install 済みの skill だけが更新される
