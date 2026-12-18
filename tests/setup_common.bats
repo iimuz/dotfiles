@@ -251,12 +251,14 @@ QMD_MCP_JSON='{"type":"http","url":"http://localhost:8181/mcp","timeout":180000}
 @test "add_claude_mcp: adds the server with add-json when claude mcp get fails" {
   local bin_dir="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$bin_dir"
-  local args_log="$BATS_TEST_TMPDIR/claude_args.log"
+  local add_log="$BATS_TEST_TMPDIR/claude_add_json.log"
 
   # Exit 1 without any message, so the helper cannot depend on the wording.
   cat >"$bin_dir/claude" <<STUB
 #!/bin/bash
-printf '%s\n' "\$@" >>"$args_log"
+if [ "\$1" = "mcp" ] && [ "\$2" = "add-json" ]; then
+  printf '%s\n' "\$@" >>"$add_log"
+fi
 if [ "\$1" = "mcp" ] && [ "\$2" = "get" ]; then
   exit 1
 fi
@@ -273,7 +275,7 @@ STUB
 
   local expected
   expected=$(printf '%s\n' mcp add-json --scope user qmd "$QMD_MCP_JSON")
-  [ "$(tail -n 6 "$args_log")" = "$expected" ]
+  [ "$(cat "$add_log")" = "$expected" ]
 }
 
 @test "add_claude_mcp: skips when claude mcp get succeeds even if the server is down" {

@@ -65,7 +65,7 @@ assert_untouchables_remain() {
   [ -e "$TEST_HOME/.cache/huggingface/hub/model" ]
 }
 
-@test "cleanup_aarch64.sh: image prune runs first and every run" {
+@test "cleanup_aarch64.sh: image prune runs even when weekly cleanup is not due" {
   write_stamp "$(($(date +%s) - 86400))"
   run_cleanup
   [ "$status" -eq 0 ]
