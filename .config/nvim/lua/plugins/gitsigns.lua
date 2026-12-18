@@ -6,9 +6,7 @@
 return {
 	"lewis6991/gitsigns.nvim",
 	event = { "BufRead", "BufNewFile" },
-	opts = {
-		word_diff = false,
-	},
+	opts = {},
 	keys = {
 		{
 			"<Leader>gb",

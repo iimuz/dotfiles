@@ -6,7 +6,6 @@
 return {
 	"dlyongemallo/diffview-plus.nvim",
 	version = "*",
-	enabled = true,
 	opts = {
 		view = {
 			default = { layout = "diff1_inline" },

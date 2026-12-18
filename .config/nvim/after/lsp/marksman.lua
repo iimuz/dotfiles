@@ -6,6 +6,4 @@
 
 ---@type vim.lsp.Config
 return {
-	-- .marksman.tomlまたは.gitディレクトリをルートマーカーとして使用
-	root_markers = { ".marksman.toml", ".git" },
 }

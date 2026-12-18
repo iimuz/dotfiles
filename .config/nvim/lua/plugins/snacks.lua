@@ -89,8 +89,6 @@ return {
 					},
 				},
 				files = { hidden = true },
-				gh_issue = {},
-				gh_pr = {},
 				grep = { hidden = true },
 				grep_word = { hidden = true },
 			},
