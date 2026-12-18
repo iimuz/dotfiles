@@ -7,18 +7,15 @@ set -o pipefail
 # === 共通パスの設定
 SCRIPT_DIR=
 SCRIPT_DIR=$(
-  cd "$(dirname "${BASH_SOURCE:-0}")"
+  cd "$(dirname "${BASH_SOURCE[0]}")"
   pwd
 )
 readonly SCRIPT_DIR
-readonly CONFIG_PATH=$SCRIPT_DIR/.config
 
 # Load shared helper functions
 . "$SCRIPT_DIR/lib/setup-common.sh"
 refuse_linked_worktree "$SCRIPT_DIR" || exit 1
 
-# Installが確認できていないツール
-# - eza
 # pkgでインストール可能なコマンドはpkgでインストールする
 #
 # - build-essential: build package for neovim
@@ -37,7 +34,7 @@ pkg install -y \
   yq
 
 # 各種設定ファイルの配置もしくは読み込み設定
-set_bashrc "$CONFIG_PATH/rc-settings.sh"
+set_bashrc "$SCRIPT_DIR/.config/rc-settings.sh"
 
 # === git
 if type git >/dev/null 2>&1; then
