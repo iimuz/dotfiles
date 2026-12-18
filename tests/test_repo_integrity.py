@@ -189,7 +189,7 @@ def _plugin_script_references() -> list[str]:
     return [match for command in _all_commands() for match in _PLUGIN_PATH_RE.findall(command)]
 
 
-_ASSIGN_RE = re.compile(r"^\s*(?:readonly\s+)?([A-Z_][A-Z0-9_]*)=(\S+)\s*$", re.MULTILINE)
+_ASSIGN_RE = re.compile(r"([A-Z_][A-Z0-9_]*)=(.*)", re.DOTALL)
 _VAR_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 _WORD_RE = re.compile(r"""'([^']*)'|"([^"]*)"|([^\s'"]+)""")
 # 実行時に決まる値は、比較のために記号のまま残す
@@ -213,15 +213,22 @@ def _bash_words(text: str, variables: dict[str, str]) -> list[str]:
 
 
 def _symlink_pairs(content: str) -> set[tuple[str, str]]:
-    """``create_symlink`` に渡るリンク元とリンク先の組を、変数を展開して返す。"""
+    """``create_symlink`` に渡るリンク元とリンク先の組を、変数を展開して返す。
+
+    代入と呼び出しをソースの順に読み、呼び出しの時点で代入済みの変数だけを展開する。
+    """
     variables = dict(_RUNTIME_VARS)
-    for name, value in _ASSIGN_RE.findall(content):
-        if name not in _RUNTIME_VARS:
-            variables[name] = _bash_words(value, variables)[0]
     pairs = set()
     for line in content.splitlines():
-        words = _bash_words(line, variables) if line.strip() else []
-        if len(words) == 3 and words[0] == "create_symlink":
+        words = _bash_words(line, variables)
+        comment = next((i for i, word in enumerate(words) if word.startswith("#")), len(words))
+        words = words[:comment]
+        if words and words[0] == "readonly":
+            words = words[1:]
+        assignment = _ASSIGN_RE.fullmatch(words[0]) if len(words) == 1 else None
+        if assignment and assignment[1] not in _RUNTIME_VARS:
+            variables[assignment[1]] = assignment[2]
+        elif len(words) == 3 and words[0] == "create_symlink":
             pairs.add((words[1], words[2]))
     return pairs
 
@@ -245,6 +252,23 @@ def test_symlink_pairs_keeps_single_quoted_variables_literal() -> None:
     """単一引用符の中の変数は bash が展開しないので、展開したパスと一致させない。"""
     content = "create_symlink \"$SCRIPT_DIR/a\" '$HOME/a'\n"
     assert ("$SCRIPT_DIR/a", "$HOME/a") not in _symlink_pairs(content)
+
+
+def test_symlink_pairs_ignores_variables_assigned_after_the_call() -> None:
+    """呼び出しの後で代入した変数は、set -u の bash では未定義で止まるので展開しない。"""
+    content = (
+        'create_symlink "$SCRIPT_DIR/a" "$CLAUDE_DIR/a"\nreadonly CLAUDE_DIR="$HOME/.claude"\n'
+    )
+    assert ("$SCRIPT_DIR/a", "$HOME/.claude/a") not in _symlink_pairs(content)
+
+
+def test_symlink_pairs_ignores_trailing_comments() -> None:
+    """行末のコメントは bash が渡す引数に含まれないので、代入にも呼び出しにも影響させない。"""
+    content = (
+        'readonly CLAUDE_DIR="$HOME/.claude" # Claude Code の設定\n'
+        'create_symlink "$SCRIPT_DIR/a" "$CLAUDE_DIR/a" # statusline\n'
+    )
+    assert _symlink_pairs(content) == {("$SCRIPT_DIR/a", "$HOME/.claude/a")}
 
 
 @pytest.mark.parametrize("script", ["setup_mac.sh", "setup_aarch64.sh"])
