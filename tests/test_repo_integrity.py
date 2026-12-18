@@ -189,7 +189,7 @@ def _plugin_script_references() -> list[str]:
     return [match for command in _all_commands() for match in _PLUGIN_PATH_RE.findall(command)]
 
 
-_ASSIGN_RE = re.compile(r"([A-Z_][A-Z0-9_]*)=(.*)", re.DOTALL)
+_ASSIGN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)", re.DOTALL)
 _VAR_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 _WORD_RE = re.compile(r"""'([^']*)'|"([^"]*)"|([^\s'"]+)""")
 # 実行時に決まる値は、比較のために記号のまま残す
@@ -219,13 +219,14 @@ def _symlink_pairs(content: str) -> set[tuple[str, str]]:
     """
     variables = dict(_RUNTIME_VARS)
     pairs = set()
-    for line in content.splitlines():
+    for line in content.replace("\\\n", " ").splitlines():
         words = _bash_words(line, variables)
         comment = next((i for i, word in enumerate(words) if word.startswith("#")), len(words))
         words = words[:comment]
         if words and words[0] == "readonly":
-            words = words[1:]
-        assignment = _ASSIGN_RE.fullmatch(words[0]) if len(words) == 1 else None
+            assignment = _ASSIGN_RE.fullmatch(words[1]) if len(words) == 2 else None
+        else:
+            assignment = _ASSIGN_RE.fullmatch(words[0]) if len(words) == 1 else None
         if assignment and assignment[1] not in _RUNTIME_VARS:
             variables[assignment[1]] = assignment[2]
         elif len(words) == 3 and words[0] == "create_symlink":
@@ -269,6 +270,26 @@ def test_symlink_pairs_ignores_trailing_comments() -> None:
         'create_symlink "$SCRIPT_DIR/a" "$CLAUDE_DIR/a" # statusline\n'
     )
     assert _symlink_pairs(content) == {("$SCRIPT_DIR/a", "$HOME/.claude/a")}
+
+
+def test_symlink_pairs_expands_lowercase_variables() -> None:
+    """bash は小文字の変数名も同じに展開するので、名前の大小で組を変えない。"""
+    content = (
+        'readonly claude_dir="$HOME/.claude"\ncreate_symlink "$SCRIPT_DIR/a" "$claude_dir/a"\n'
+    )
+    assert _symlink_pairs(content) == {("$SCRIPT_DIR/a", "$HOME/.claude/a")}
+
+
+def test_symlink_pairs_joins_line_continuations() -> None:
+    """行末のバックスラッシュで折り返しても、bash が渡す引数の組は変わらない。"""
+    content = 'create_symlink "$SCRIPT_DIR/a" \\\n  "$HOME/a"\n'
+    assert _symlink_pairs(content) == {("$SCRIPT_DIR/a", "$HOME/a")}
+
+
+def test_symlink_pairs_ignores_readonly_create_symlink() -> None:
+    """readonly を付けた行は bash がパスを無効な識別子として止まり、リンクを作らない。"""
+    content = 'readonly create_symlink "$SCRIPT_DIR/a" "$HOME/a"\n'
+    assert _symlink_pairs(content) == set()
 
 
 @pytest.mark.parametrize("script", ["setup_mac.sh", "setup_aarch64.sh"])
