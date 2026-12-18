@@ -11,7 +11,8 @@ description: >-
 subagent を dispatch した main agent は orchestrator と検証者を務める。
 計画を立て、dispatch し、返答を評価し、決定的な根拠を確かめ、次の一手を決める。
 
-この skill はすべての subagent の dispatch に掛かる契約を定める。役割は割り当てない。
+この skill はすべての subagent の dispatch に掛かる契約を定める。
+役割は割り当てない。
 別の process skill が subagent に役割を割り当てるときは、その役割を保ったまま、各 dispatch にこの契約を当てる。
 
 subagent は read-only か edit-allowed のどちらかで、それ以外の区別は無い。
@@ -20,27 +21,30 @@ subagent は read-only か edit-allowed のどちらかで、それ以外の区�
 
 subagent への prompt には次をすべて含める。
 
-- goal: 1 つの問いか 1 つの変更。変更のときは目的を書く。defect fix、spec change、refactoring のどれか
-- evidence: goal が defect fix のときは必須。再現する失敗、失敗するテスト、コードの直接の参照 (file:line)、
-  仕様との明らかな食い違いのどれか
+- goal: 1 つの問いか 1 つの変更。
+  変更のときは目的を書く。
+  defect fix、spec change、refactoring のどれか
+- evidence: goal が defect fix のときは必須。
+  再現する失敗、失敗するテスト、コードの直接の参照 (file:line)、仕様との明らかな食い違いのどれか
 - edits: yes か no
 - allowed files/dirs と forbidden files/dirs
 - 文書 (skill、rules、ADR、設計文書) を書く、または変える goal では、書く前に読む skill を名前で指示する。
-  doc-writing は必ず含め、ADR なら adr、指示ファイル、rules、skill なら agent-instructions を加え、
-  何をどこに置くかを subagent が決めるなら doc-conventions も加える。
-  subagent は skill を自分で呼べるが、plan の文をファイルにコピーするだけの task は文書を書いているとは感じにくく、
-  自分からは呼ばない。そのためこの task でも指示を省かない
+  doc-writing は必ず含め、ADR なら adr、指示ファイル、rules、skill なら agent-instructions を加え、何をどこに置くかを subagent が決めるなら doc-conventions も加える。
+  subagent は skill を自分で呼べるが、plan の文をファイルにコピーするだけの task は文書を書いているとは感じにくく、自分からは呼ばない。
+  そのためこの task でも指示を省かない
 - success signal: 作業を完了とみなすために成り立つべきこと
 - return format: 下のテンプレートを prompt に貼る
 
 1 つの subagent には 1 つの goal と 1 つの scope を渡す。
 edit-allowed の subagent は自分の変更に絞ったテストを足して実行してよい。
-根拠の無い defect fix は dispatch しない。先に read-only の subagent で原因を特定するか、ユーザーに尋ねる。
+根拠の無い defect fix は dispatch しない。
+先に read-only の subagent で原因を特定するか、ユーザーに尋ねる。
 作業の途中から委譲するときは、それまでに確かめた事実と否定した仮説を dispatch の evidence に書いて渡す。
 
 ## 返答形式
 
-subagent はこの skill を読まない。main agent はこのテンプレートをすべての dispatch の prompt に貼る。
+subagent はこの skill を読まない。
+main agent はこのテンプレートをすべての dispatch の prompt に貼る。
 形式を固定すると、返る量が抑えられ、自由形式の要約なら落ちる反証が残る。
 
 ```yaml
@@ -55,17 +59,19 @@ files_changed: # edit-allowed の subagent だけ
 next_action:
 ```
 
-別の process skill が報告の項目を足すよう求めるときは、このテンプレートに足す。置き換えない。
-生の出力 (grep の結果、コマンドのログ) は返さない。残す必要があるときは、harness が用意する一時ディレクトリに
-書き、パスだけを返す。
+別の process skill が報告の項目を足すよう求めるときは、このテンプレートに足す。
+置き換えない。
+生の出力 (grep の結果、コマンドのログ) は返さない。
+残す必要があるときは、harness が用意する一時ディレクトリに書き、パスだけを返す。
 
 ## dispatch の後の待ち方
 
-dispatch したらターンを終える。subagent が終わると harness がセッションを呼び直すので、待つのに polling も
-wakeup も要らない。
+dispatch したらターンを終える。
+subagent が終わると harness がセッションを呼び直すので、待つのに polling も wakeup も要らない。
 
-dynamic `/loop` (間隔を指定せずに起動したもの) の下ではこれが成り立たない。ターンを終えるたびに
-`ScheduleWakeup` が要り、待ちが短い間隔の polling になる。その下では subagent を orchestrate しない。
+dynamic `/loop` (間隔を指定せずに起動したもの) の下ではこれが成り立たない。
+ターンを終えるたびに `ScheduleWakeup` が要り、待ちが短い間隔の polling になる。
+その下では subagent を orchestrate しない。
 すでに動いているときは、loop を止めるか、間隔を明示して起動し直すようユーザーに伝える。
 
 ## 完了前の確認
