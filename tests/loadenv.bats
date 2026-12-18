@@ -62,3 +62,26 @@ ALIASES="$BATS_TEST_DIRNAME/../.config/bash/aliases.sh"
   [ "$status" -eq 0 ]
   [ "$output" = "test" ]
 }
+
+@test "loadenv: runs a command found only in the PATH that .env sets" {
+  cd "$BATS_TEST_TMPDIR"
+  mkdir bin
+  printf '%s\n' '#!/bin/sh' 'printf venv' >bin/onlyhere
+  chmod +x bin/onlyhere
+  printf 'PATH=%s\n' "$BATS_TEST_TMPDIR/bin" >.env
+  run bash -c ". '$ALIASES'; loadenv onlyhere"
+  [ "$status" -eq 0 ]
+  [ "$output" = "venv" ]
+}
+
+@test "loadenv: runs a command found only in the PATH that .env sets in zsh" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  cd "$BATS_TEST_TMPDIR"
+  mkdir bin
+  printf '%s\n' '#!/bin/sh' 'printf venv' >bin/onlyhere
+  chmod +x bin/onlyhere
+  printf 'PATH=%s\n' "$BATS_TEST_TMPDIR/bin" >.env
+  run zsh -fc ". '$ALIASES'; loadenv onlyhere"
+  [ "$status" -eq 0 ]
+  [ "$output" = "venv" ]
+}

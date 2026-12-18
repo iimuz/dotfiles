@@ -9,14 +9,16 @@ unalias loadenv 2>/dev/null || true
 
 # .env があれば読んでからコマンドを実行する。subshell で読むので .env の変数は今のシェルに残らない。
 # env を通すのは、`loadenv MODE=test cmd` のような先頭の代入をコマンドに渡すため。
+# env のパスを .env を読む前に解決するのは、.env が PATH を venv の bin などに絞っても env を見つけるため。
 loadenv() {
   (
+    loadenv_env=$(command -v env) || exit
     if [ -f ./.env ]; then
       set -a
       . ./.env || exit
       set +a
     fi
-    env "$@"
+    "$loadenv_env" "$@"
   )
 }
 
