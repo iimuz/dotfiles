@@ -29,6 +29,11 @@ node = "24.22.3"
 "npm:eslint_d" = "15.1.1"
 "npm:neovim" = "5.5.0" # for neovim
 "npm:pyright" = "1.1.414"
+# for claude code。サーバーは TypeScript を同梱せず、workspace に使える TypeScript が無いと自身の install 先から探す。
+# npm backend には同じ install 先へ別のパッケージを足す option が無いので、postinstall で別の場所に入れて install 先の node_modules からリンクする。
+# install 先へ直接 npm install すると、npm が server の devDependencies まで入れたり aube のリンクを消したりする。
+# 7 は tsserver.js を持たないので 6 に固定する。この版は Renovate が上げず、書き換えても mise install --force まで既存の install に入らない
+"npm:typescript-language-server" = { version = "6.1.0", postinstall = 'npm install --prefix "$MISE_TOOL_INSTALL_PATH/fallback" --no-save --no-package-lock --ignore-scripts --no-audit typescript@6.0.3 && ln -s ../fallback/node_modules/typescript "$MISE_TOOL_INSTALL_PATH/node_modules/typescript"' }
 "npm:yaml-language-server" = "2.0.0"
 # for claude code。登録済みの MCP は setup で書き換わらないので、版は MCP の定義 (uvx) でなくここで固定する
 "pipx:mcp-proxy-for-aws-cli" = "2.0.1"
