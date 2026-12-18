@@ -67,8 +67,6 @@ local function UpdateLastmod()
 
 		if lastmod_line then
 			local lastmod_view = "lastmod: " .. lastmod .. " # " .. lastmod_str
-			--  zellijからnvim起動しているとnotifyで画面がチラつくので出力を抑制
-			-- vim.notify("Update lastmod: " .. lastmod_str)
 			vim.api.nvim_buf_set_lines(buf, lastmod_line - 1, lastmod_line, false, { lastmod_view })
 		end
 	end
@@ -89,10 +87,10 @@ function M.setup()
 
 	-- キーマッピング
 	local set = vim.keymap.set
-	set("n", "<Leader>Ab", require("auto-lastmod").disable_buffer, { desc = "⭐︎AutoLastMod: Disable auto-lastmod" })
-	set("n", "<Leader>AB", require("auto-lastmod").enable_buffer, { desc = "AutoLastMod: Enable auto-lastmod" })
-	set("n", "<Leader>Ag", require("auto-lastmod").disable_global, { desc = "⭐︎AutoLastMod: Disable auto-lastmod" })
-	set("n", "<Leader>AG", require("auto-lastmod").enable_global, { desc = "AutoLastMod: Enable auto-lastmod" })
+	set("n", "<Leader>Ab", require("auto-lastmod").disable_buffer, { desc = "⭐︎AutoLastMod: Disable auto-lastmod (buffer)" })
+	set("n", "<Leader>AB", require("auto-lastmod").enable_buffer, { desc = "AutoLastMod: Enable auto-lastmod (buffer)" })
+	set("n", "<Leader>Ag", require("auto-lastmod").disable_global, { desc = "⭐︎AutoLastMod: Disable auto-lastmod (global)" })
+	set("n", "<Leader>AG", require("auto-lastmod").enable_global, { desc = "AutoLastMod: Enable auto-lastmod (global)" })
 end
 
 return M

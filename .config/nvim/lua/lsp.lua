@@ -37,18 +37,6 @@ function M.setup()
 			)
 			set("n", "<Leader>ls", "<cmd>lsp restart<CR>", { desc = "⭐︎LSP: Restart lsp.", buffer = ctx.buf })
 			set("n", "<Leader>lS", "<cmd>checkhealth vim.lsp<CR>", { desc = "⭐︎LSP: Show lsp info.", buffer = ctx.buf })
-
-			-- 以下のキーは既に<gr>のグループに割り当てられていたので割り当てない
-			-- - gra: code action
-			-- - grr: references
-			-- - gri: implementation
-			-- - grt: type_definition
-			-- - grn: rename
-			-- set("n", "gi", vim.lsp.buf.implementation, { desc = "⭐︎LSP: Go to implementation.", buffer = ctx.buf })
-			-- set("n", "gr", vim.lsp.buf.references, { desc = "⭐︎LSP: Show references.", buffer = ctx.buf })
-			-- set("n", "gy", vim.lsp.buf.type_definition, { desc = "⭐︎LSP: Type definition.", buffer = ctx.buf })
-			-- set("n", "<Leader>la", vim.lsp.buf.code_action, { desc = "⭐︎LSP: Code action.", buffer = ctx.buf })
-			-- set("n", "<Leader>ln", vim.lsp.buf.rename, { desc = "⭐︎LSP: Rename.", buffer = ctx.buf })
 		end,
 	})
 end

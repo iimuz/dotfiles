@@ -7,7 +7,7 @@
 --
 -- - 各pluginのshortcut keyは、pluginの設定ファイルに記載する。
 -- - groupおよびtopのshortcut keyは、ここに記載する。
--- - descriptionには、"⭐︎"を付けることでTelescopeで検索した時に優先して表示される。
+-- - descriptionには、"⭐︎"を付けることでsnacksのpickerで検索した時に優先して表示される。
 
 return {
 	"folke/which-key.nvim",

@@ -21,7 +21,7 @@ return {
 		-- バッファを読み込んだときに有効化
 		"BufReadPre",
 		"BufNewFile",
-	}, -- to disable, comment this out
+	},
 	config = function()
 		local lint = require("lint")
 

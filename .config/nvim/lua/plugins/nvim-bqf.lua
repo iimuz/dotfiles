@@ -5,7 +5,7 @@
 
 return {
 	"kevinhwang91/nvim-bqf",
-	ft = "qf", -- Quickfixをを開いたときに有効化
+	ft = "qf", -- Quickfixを開いたときに有効化
 	dependencies = {
 		-- quickfix中でzfでfzfによる絞り込みに利用。別途fzfはインストールする必要がある。
 		"junegunn/fzf",

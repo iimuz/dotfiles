@@ -201,7 +201,7 @@ return {
 			function()
 				require("snacks").lazygit.open({})
 			end,
-			desc = "⭐︎Snacks: Open layzgit",
+			desc = "⭐︎Snacks: Open lazygit",
 		},
 		{
 			"<Leader>wG",
@@ -287,7 +287,7 @@ return {
 			function()
 				require("snacks").scratch({ ft = "markdown", win = { style = "split" } })
 			end,
-			desc = "⭐︎Snacks: Toggle Scratch Buffer",
+			desc = "⭐︎Snacks: Toggle scratch buffer (split)",
 		},
 		{
 			-- どのようなファイルであってもメモ用のmarkdownファイルを開く
@@ -295,7 +295,7 @@ return {
 			function()
 				require("snacks").scratch({ ft = "markdown", win = { style = "float" } })
 			end,
-			desc = "⭐︎Snacks: Toggle Scratch Buffer",
+			desc = "⭐︎Snacks: Toggle scratch buffer (float)",
 		},
 		{
 			-- どのようなファイルであってもメモ用のmarkdownファイルを開く
@@ -303,7 +303,7 @@ return {
 			function()
 				require("snacks").scratch({ ft = "markdown", win = { style = "scratch" } })
 			end,
-			desc = "⭐︎Snacks: Toggle Scratch Buffer",
+			desc = "⭐︎Snacks: Toggle scratch buffer (scratch style)",
 		},
 		{
 			"<Leader>wS",
