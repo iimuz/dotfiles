@@ -1,26 +1,31 @@
 #!/usr/bin/env bash
 #
-# Update packages.
+# パッケージとツールを更新し、更新の後に journal と snap を掃除する。
 
 set -eu
 set -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
-sudo apt update
-sudo apt upgrade -y
-sudo apt clean
-sudo apt autoremove -y
+# mise は今のディレクトリの mise.toml からツールを解決する。
+# 呼び出し元に未インストールのバージョンを固定したものや未信頼のものがあると、更新が止まるため。
+cd "$HOME"
+
+sudo apt-get update
+sudo apt-get upgrade -y
+sudo apt-get clean
+sudo apt-get autoremove -y
 
 if type gh >/dev/null 2>&1; then
-  gh extension upgrade --all
+  # リポジトリの mise.toml が .env から GH_CONFIG_DIR を個人の gh の設定に解決するよう、リポジトリで実行する。
+  (cd "$SCRIPT_DIR" && mise exec -- gh extension upgrade --all)
 fi
 
 if type mise >/dev/null 2>&1; then
   mise self-update -y
   mise install
   mise prune -y
-  mise cache clean -y
+  mise cache clear -y
 fi
 
 # deb は自動更新されないので最新の release を入れ直す

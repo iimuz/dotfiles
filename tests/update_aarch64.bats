@@ -14,6 +14,7 @@ setup() {
 #!/bin/bash
 name=$(basename "$0")
 echo "$name $*" >>"$STUB_LOG"
+echo "$name $* @ $PWD" >>"$STUB_LOG.pwd"
 case "$name $*" in "${STUB_FAIL:-<none>}"*) exit 1 ;; esac
 exit 0
 STUB
@@ -61,7 +62,7 @@ line_of() {
   run_update
   [ "$status" -eq 0 ]
   grep -qx "sudo journalctl --vacuum-size=500M" "$STUB_LOG"
-  [ "$(line_of 'sudo apt autoremove -y$')" -lt "$(line_of 'sudo journalctl --vacuum-size=500M$')" ]
+  [ "$(line_of 'sudo apt-get autoremove -y$')" -lt "$(line_of 'sudo journalctl --vacuum-size=500M$')" ]
 }
 
 @test "update_aarch64.sh: selects disabled snaps by the Notes column only" {
@@ -102,7 +103,7 @@ LIST
 @test "update_aarch64.sh: root cleanup runs after the tool updates" {
   run_update STUB_FAIL="sudo snap remove"
   [ "$status" -ne 0 ]
-  grep -qx "gh extension upgrade --all" "$STUB_LOG"
+  grep -qx "mise exec -- gh extension upgrade --all" "$STUB_LOG"
   grep -qx "mise install" "$STUB_LOG"
   grep -qx "playwright-cli install-browser chromium --with-deps" "$STUB_LOG"
   [ "$(line_of 'playwright-cli install-browser')" -lt "$(line_of 'sudo journalctl --vacuum-size=500M$')" ]
@@ -112,5 +113,22 @@ LIST
 @test "update_aarch64.sh: applies the Claude Code settings" {
   run_update
   [ "$status" -eq 0 ]
+  repo="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   grep -qx "mise run claude:apply" "$STUB_LOG"
+  grep -qx "mise run claude:apply @ $repo" "$STUB_LOG.pwd"
+}
+
+@test "update_aarch64.sh: tools run from HOME regardless of the caller's directory" {
+  mkdir -p "$BATS_TEST_TMPDIR/project"
+  cd "$BATS_TEST_TMPDIR/project"
+  run_update
+  [ "$status" -eq 0 ]
+  ! grep -v -e "^mise exec -- gh " -e "^mise run claude:apply " "$STUB_LOG.pwd" | grep -qv " @ $TEST_HOME\$" || false
+}
+
+@test "update_aarch64.sh: gh extension upgrade runs in the repository" {
+  repo="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  run_update
+  [ "$status" -eq 0 ]
+  grep -qx "mise exec -- gh extension upgrade --all @ $repo" "$STUB_LOG.pwd"
 }
