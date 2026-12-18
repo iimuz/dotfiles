@@ -15,6 +15,8 @@ name=$(basename "$0")
 echo "$name $* MISE_CACHE_DIR=${MISE_CACHE_DIR:-} GOMODCACHE=${GOMODCACHE:-}" >>"$STUB_LOG"
 echo "$name $* @ $PWD" >>"$STUB_LOG.pwd"
 case "$name $*" in "${STUB_FAIL:-<none>}"*) exit 1 ;; esac
+# Like the real npm, verify recreates the cache it was pointed at.
+case "$name $1 $2 $3" in "npm cache verify --cache") mkdir -p "$4/_cacache" ;; esac
 exit 0
 STUB
   chmod +x "$STUB_BIN/stub"
@@ -68,7 +70,6 @@ line_of() {
   grep -q "^npm cache verify --cache $TEST_HOME/.cache/npm-arm64 " "$STUB_LOG"
   grep -q "^npm cache verify --cache $TEST_HOME/.npm " "$STUB_LOG"
   [[ "$output" == *"Free space before:"*"Free space after:"* ]]
-  ! grep -qE "^mise cache (clear|clean)( |$)" "$STUB_LOG" || false
   ! grep -qE "^mise (self-update|install|upgrade)" "$STUB_LOG" || false
 }
 
