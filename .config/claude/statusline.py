@@ -297,9 +297,9 @@ def refresh_cost(now: datetime) -> None:
         if not isinstance(data, dict):
             return
         month = _current_month()
+        # A month with no entry yet is cached as null so the TTL throttles reruns and a stale
+        # cost saved under this month by an older version is overwritten.
         cost = parse_month_cost(data, month)
-        if cost is None:
-            return
         atomic_write_json(
             COST_CACHE_FILE,
             {

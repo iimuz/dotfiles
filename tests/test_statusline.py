@@ -1,5 +1,6 @@
 """Tests for the statusLine script (pure logic)."""
 
+import sys
 import time
 from collections.abc import Iterator
 from datetime import datetime, timezone
@@ -11,6 +12,8 @@ from config.claude.statusline import (
     cost_from_cache,
     parse_month_cost,
 )
+
+statusline = sys.modules["config.claude.statusline"]
 
 NOW = datetime(2026, 7, 22, 0, 0, 0, tzinfo=timezone.utc)
 
@@ -111,6 +114,7 @@ class TestParseMonthCost:
         assert cost is None
         out = build_output(None, None, cost, NOW)
         assert out["metrics"] == []
+        assert "$" not in build_statusline(FULL_PAYLOAD, NOW_STATUSLINE)
 
     def test_empty(self) -> None:
         assert parse_month_cost({"monthly": []}, "2026-07") is None
@@ -234,3 +238,35 @@ def test_build_statusline_ignores_bool_rate_limit_percentage():
 def test_build_statusline_keeps_seven_day_when_five_hour_is_missing():
     payload = {"rate_limits": {"seven_day": {"used_percentage": 61.0}}}
     assert build_statusline(payload, NOW_STATUSLINE) == "7d: 61%"
+
+
+class TestRefreshCost:
+    @pytest.fixture
+    def cache_file(self, tmp_path, monkeypatch: pytest.MonkeyPatch):
+        cache = tmp_path / "cost-cache.json"
+        monkeypatch.setattr(statusline, "COST_CACHE_FILE", cache)
+        monkeypatch.setattr(statusline, "COST_LOCK_FILE", tmp_path / "cost-cache.lock")
+        monkeypatch.setattr(statusline.shutil, "which", lambda _: "/usr/bin/ccusage")
+        monkeypatch.setattr(statusline, "_current_month", lambda: "2026-07")
+        return cache
+
+    def _refresh(self, monkeypatch: pytest.MonkeyPatch, data: dict) -> None:
+        monkeypatch.setattr(statusline, "_run_ccusage", lambda _: data)
+        statusline.refresh_cost(NOW)
+
+    def test_missing_current_month_is_cached_as_fresh_absence(
+        self, cache_file, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._refresh(monkeypatch, {"monthly": [{"period": "2026-06", "totalCost": 100.0}]})
+        cache = statusline.read_json_file(cache_file)
+        assert cost_from_cache(cache, NOW, 600, "2026-07") == (None, True)
+
+    def test_overwrites_a_cache_holding_a_previous_month_cost(
+        self, cache_file, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        cache_file.write_text(
+            '{"costUsd": 100.0, "month": "2026-07", "updatedAt": "2026-07-21T23:00:00Z"}'
+        )
+        self._refresh(monkeypatch, {"monthly": [{"period": "2026-06", "totalCost": 100.0}]})
+        cost, _ = cost_from_cache(statusline.read_json_file(cache_file), NOW, 600, "2026-07")
+        assert cost is None
