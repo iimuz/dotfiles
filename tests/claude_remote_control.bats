@@ -49,12 +49,16 @@ STUB
 }
 
 @test "cleanup deletes a bridge branch that shares its name with a tag" {
+  # git hooks export GIT_DIR and GIT_INDEX_FILE; without unsetting them the
+  # commands below would write to the repository that runs the hook.
+  unset $(git rev-parse --local-env-vars)
   local repo="$BATS_TEST_TMPDIR/repo"
   git init -q "$repo"
   cd "$repo"
-  git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+  git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false \
+    commit -q --allow-empty -m init
   git branch bridge-foo
-  git tag bridge-foo
+  git -c tag.gpgsign=false tag bridge-foo
   source "$SCRIPT"
   run claude_remote_cleanup
   [ "$status" -eq 0 ]
