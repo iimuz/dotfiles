@@ -262,7 +262,8 @@ function setup_safe_chain() {
   else
     return 0
   fi
-  if ! grep -q "safe-chain" "$HOME/.zshrc" 2>/dev/null; then
+  # コメントアウトされた行は設定済みと見なさない
+  if ! grep -qE '^[^#]*safe-chain' "$HOME/.zshrc" 2>/dev/null; then
     "${cmd[@]}" setup --include-python
   fi
 }

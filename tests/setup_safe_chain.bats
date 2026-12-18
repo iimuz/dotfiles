@@ -51,3 +51,12 @@
 @test "setup_aarch64.sh: puts the mise installer's bin dir on PATH" {
   grep -A1 "curl https://mise.run | sh" "$BATS_TEST_DIRNAME/../setup_aarch64.sh" | grep -qF 'export PATH="$HOME/.local/bin:$PATH"'
 }
+
+@test "setup_safe_chain: runs setup when .zshrc has only a commented-out safe-chain entry" {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\necho "$@" >> "$HOME/calls"\n' >"$BATS_TEST_TMPDIR/bin/safe-chain"
+  chmod +x "$BATS_TEST_TMPDIR/bin/safe-chain"
+  printf '  # source ~/.safe-chain/scripts/init-posix.sh\n' >"$BATS_TEST_TMPDIR/.zshrc"
+  run env PATH="$BATS_TEST_TMPDIR/bin:/usr/bin:/bin" HOME="$BATS_TEST_TMPDIR" bash -c ". '$BATS_TEST_DIRNAME/../lib/setup-common.sh'; setup_safe_chain"
+  [ "$(cat "$BATS_TEST_TMPDIR/calls")" = "setup --include-python" ]
+}
