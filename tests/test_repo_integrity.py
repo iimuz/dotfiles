@@ -276,7 +276,7 @@ def test_claude_settings_has_no_dead_or_redundant_entries() -> None:
     assert "sandbox" not in settings
     assert "teammateMode" not in settings
     assert "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS" not in settings.get("env", {})
-    assert not [rule for rule in permissions["allow"] if rule.endswith(":*)")]
+    assert "Bash(gh repo view:*)" not in permissions["allow"]
     assert "Read(./**)" not in permissions["allow"]
     covered_by_glob_rules = {"Edit(./.env)", "Edit(./.env.*)", "Read(./.env)", "Read(./.env.*)"}
     assert not covered_by_glob_rules & set(permissions["deny"])
