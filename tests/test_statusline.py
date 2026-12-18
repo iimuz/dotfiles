@@ -1,5 +1,8 @@
 """Tests for the statusLine script (pure logic)."""
 
+import json
+import os
+import subprocess
 import sys
 import time
 from collections.abc import Iterator
@@ -125,22 +128,41 @@ class TestParseMonthCost:
 
 class TestCostFromCache:
     def test_fresh(self) -> None:
-        cache = {"costUsd": 12.34, "month": "2026-07", "updatedAt": "2026-07-21T23:55:00Z"}
+        cache = {
+            "costUsd": 12.34,
+            "month": "2026-07",
+            "version": 2,
+            "updatedAt": "2026-07-21T23:55:00Z",
+        }
         assert cost_from_cache(cache, NOW, 600, "2026-07") == (12.34, True)
 
     def test_stale(self) -> None:
-        cache = {"costUsd": 12.34, "month": "2026-07", "updatedAt": "2026-07-21T23:00:00Z"}
+        cache = {
+            "costUsd": 12.34,
+            "month": "2026-07",
+            "version": 2,
+            "updatedAt": "2026-07-21T23:00:00Z",
+        }
         assert cost_from_cache(cache, NOW, 600, "2026-07") == (12.34, False)
 
     def test_missing(self) -> None:
         assert cost_from_cache(None, NOW, 600, "2026-07") == (None, False)
 
     def test_bad_timestamp(self) -> None:
-        cache = {"costUsd": 12.34, "month": "2026-07", "updatedAt": "nonsense"}
+        cache = {"costUsd": 12.34, "month": "2026-07", "version": 2, "updatedAt": "nonsense"}
         assert cost_from_cache(cache, NOW, 600, "2026-07") == (12.34, False)
 
+    def test_cache_without_version_is_absent_and_stale(self) -> None:
+        cache = {"costUsd": 100.0, "month": "2026-07", "updatedAt": "2026-07-21T23:59:00Z"}
+        assert cost_from_cache(cache, NOW, 600, "2026-07") == (None, False)
+
     def test_previous_month_cache_is_absent_and_stale(self) -> None:
-        cache = {"costUsd": 12.34, "month": "2026-07", "updatedAt": "2026-07-21T23:59:00Z"}
+        cache = {
+            "costUsd": 12.34,
+            "month": "2026-07",
+            "version": 2,
+            "updatedAt": "2026-07-21T23:59:00Z",
+        }
         cost, fresh = cost_from_cache(cache, NOW, 600, "2026-08")
         assert (cost, fresh) == (None, False)
         assert build_output(None, None, cost, NOW)["metrics"] == []
@@ -240,6 +262,9 @@ def test_build_statusline_keeps_seven_day_when_five_hour_is_missing():
     assert build_statusline(payload, NOW_STATUSLINE) == "7d: 61%"
 
 
+CACHE = {"costUsd": 12.34, "month": "2026-07", "version": 2, "updatedAt": "2026-07-21T23:00:00Z"}
+
+
 class TestRefreshCost:
     @pytest.fixture
     def cache_file(self, tmp_path, monkeypatch: pytest.MonkeyPatch):
@@ -264,9 +289,48 @@ class TestRefreshCost:
     def test_overwrites_a_cache_holding_a_previous_month_cost(
         self, cache_file, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        cache_file.write_text(
-            '{"costUsd": 100.0, "month": "2026-07", "updatedAt": "2026-07-21T23:00:00Z"}'
-        )
+        cache_file.write_text(json.dumps({**CACHE, "costUsd": 100.0}))
         self._refresh(monkeypatch, {"monthly": [{"period": "2026-06", "totalCost": 100.0}]})
         cost, _ = cost_from_cache(statusline.read_json_file(cache_file), NOW, 600, "2026-07")
         assert cost is None
+
+    def test_unreadable_monthly_keeps_the_cached_cost(
+        self, cache_file, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        saved = json.dumps(CACHE)
+        cache_file.write_text(saved)
+        self._refresh(monkeypatch, {"monthly": None})
+        assert cache_file.read_text() == saved
+
+
+def test_command_stdout_has_no_cost_when_ccusage_lacks_current_month(tmp_path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    ccusage = bin_dir / "ccusage"
+    ccusage.write_text(
+        '#!/bin/sh\necho \'{"monthly": [{"period": "2000-01", "totalCost": 100.0}]}\'\n'
+    )
+    ccusage.chmod(0o755)
+    env = {
+        **os.environ,
+        "CLAUDE_CONFIG_DIR": str(tmp_path),
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+    }
+    script = statusline.__file__
+
+    subprocess.run([sys.executable, script, "--refresh-cost"], env=env, check=True)
+    cache = json.loads((tmp_path / "runcat-cost-cache.json").read_text())
+    assert cache["costUsd"] is None
+
+    result = subprocess.run(
+        [sys.executable, script],
+        input=json.dumps(FULL_PAYLOAD),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    # FULL_PAYLOAD's reset times are in the past at run time, so no remaining time is shown.
+    assert result.stdout == (
+        "\x1b[36mOpus 4.8\x1b[0m | \x1b[90mCtx: 34%\x1b[0m | 5h: 42% | 7d: 61%\n"
+    )

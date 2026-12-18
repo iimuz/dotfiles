@@ -40,6 +40,9 @@ CCUSAGE_TIMEOUT_SECONDS = 120
 # _run_ccusage may run ccusage twice (offline, then online); a lock that expires sooner lets a
 # second refresh start while the first is still running.
 LOCK_MAX_AGE_SECONDS = CCUSAGE_TIMEOUT_SECONDS * 2 + 60
+# Older versions saved the previous month's cost under the current month; a cache without this
+# version is ignored so such a cost is never shown.
+COST_CACHE_VERSION = 2
 
 ANSI_CYAN = "\x1b[36m"
 ANSI_BRIGHT_BLACK = "\x1b[90m"
@@ -199,7 +202,11 @@ def cost_from_cache(
     month: str,
 ) -> tuple[float | None, bool]:
     """Return (cost, is_fresh) from a parsed cache dict; a cache for another month is absent."""
-    if not isinstance(cache, dict) or cache.get("month") != month:
+    if (
+        not isinstance(cache, dict)
+        or cache.get("version") != COST_CACHE_VERSION
+        or cache.get("month") != month
+    ):
         return None, False
     cost = _as_float(cache.get("costUsd"))
     updated_at = cache.get("updatedAt")
@@ -294,17 +301,17 @@ def refresh_cost(now: datetime) -> None:
         if not exe:
             return
         data = _run_ccusage(exe)
-        if not isinstance(data, dict):
+        if not isinstance(data, dict) or not isinstance(data.get("monthly"), list):
             return
         month = _current_month()
-        # A month with no entry yet is cached as null so the TTL throttles reruns and a stale
-        # cost saved under this month by an older version is overwritten.
+        # A month with no entry yet is cached as null so the TTL throttles reruns.
         cost = parse_month_cost(data, month)
         atomic_write_json(
             COST_CACHE_FILE,
             {
                 "costUsd": cost,
                 "month": month,
+                "version": COST_CACHE_VERSION,
                 "updatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             },
         )
