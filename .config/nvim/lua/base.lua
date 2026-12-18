@@ -9,7 +9,9 @@ vim.opt.wildmode = { "list", "longest" } -- コマンドラインの補完
 -- 不可視文字を可視化
 vim.opt.listchars = { nbsp = "%", tab = ">-", extends = "<", trail = "-" }
 vim.opt.list = true
+-- 配色テーマが :highlight clear で消すので、適用のたびに設定し直す
 vim.cmd([[
+highlight IdeographicSpace term=underline ctermbg=DarkGreen guibg=DarkGreen
 augroup highlightIdegraphicSpace
   autocmd!
   autocmd Colorscheme * highlight IdeographicSpace term=underline ctermbg=DarkGreen guibg=DarkGreen
