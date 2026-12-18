@@ -37,20 +37,24 @@ Linux の setup では playwright 管理の chromium を新規に導入するた
 mise が必要です。
 
 ```bash
+mise install
 mise run setup
 ```
 
-内部で `mise install` と `lefthook install` を実行します。
+`mise install` は `mise.toml` に書いた開発ツール (lint、format、test に使うもの) を入れます。
+`mise run setup` は、通常のチェックアウトでは `lefthook install` で git hook を入れ、git worktree では何もしません。
 
-### Linting and Formatting
+### コマンド
 
-各コミット時に lefthook を通じて以下のツールが自動実行されます。
+- Lint: `mise run lint`
+- Format: `mise run format` (検査だけなら `mise run format:check`)
+- Test: `mise run test` (pytest と bats)
 
-- shfmt: Shell script formatter (`*.sh`)
-- shellcheck: Shell script linter (`*.sh`)
-- taplo: TOML formatter (`*.toml`)
-- prettier: Markdown formatter (`*.md`)
-- markdownlint-cli2: Markdown linter (`*.md`)
+### コミット時の自動実行
 
-> Note: Formatters apply changes automatically and re-stage the corrected files.
-> Linters will block the commit if issues are found.
+コミット時に lefthook が、ステージしたファイルのうち `lefthook.yml` の各ジョブの glob に一致するものに対して format と lint を実行します。
+一致する Python、Bats、シェルのファイルがあるときは、`mise run test` で全テストも実行します。
+glob は `**/*.sh` の形で、ディレクトリを含むパスにだけ一致します。
+`setup_mac.sh` のようなルート直下のファイルだけのコミットでは、整形、lint、テストのどれも実行しません。
+整形はファイルを書き換えて再ステージし、lint と test が失敗するとコミットを止めます。
+対象のジョブは `lefthook.yml` を見てください。
