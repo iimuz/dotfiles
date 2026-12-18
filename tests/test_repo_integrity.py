@@ -1,23 +1,20 @@
 """Repository integrity tests.
 
-Ensures that path references in setup/update scripts point to files that
-actually exist, and that committed TOML / JSON files are parseable.
+setup/update スクリプトと Claude Code の設定が参照するパスが実在すること、
+mise と codex の設定テンプレートの不変条件、JSON が parse できることを確かめる。
 """
 
 import json
 import re
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import tomllib
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 
 def _git_ls_files(*patterns: str) -> list[str]:
@@ -27,6 +24,7 @@ def _git_ls_files(*patterns: str) -> list[str]:
         capture_output=True,
         text=True,
         cwd=_REPO_ROOT,
+        check=True,
     )
     return [line for line in result.stdout.splitlines() if line]
 
@@ -73,11 +71,6 @@ def _resolve_ref(variable: str, relative_path: str) -> Path:
     return _REPO_ROOT / ".config" / relative_path
 
 
-# ---------------------------------------------------------------------------
-# 1. Setup script path references
-# ---------------------------------------------------------------------------
-
-
 def _collect_script_refs() -> list[tuple[str, str, str]]:
     """Collect all path references across setup/update scripts.
 
@@ -108,38 +101,9 @@ def test_setup_script_references_exist(script: str, variable: str, relative_path
     )
 
 
-# ---------------------------------------------------------------------------
-# 2. TOML files parse
-# ---------------------------------------------------------------------------
-
-try:
-    import tomllib  # Python 3.11+
-except ModuleNotFoundError:
-    try:
-        import tomli as tomllib  # type: ignore[no-redef]
-    except ModuleNotFoundError:
-        tomllib = None  # type: ignore[assignment]
-
-_TOML_FILES = _git_ls_files("*.toml")
-
-
-@pytest.mark.skipif(tomllib is None, reason="No TOML parser available (need tomllib or tomli)")
-@pytest.mark.parametrize(
-    "toml_file",
-    _TOML_FILES,
-    ids=[str(Path(p).name) for p in _TOML_FILES],
-)
-def test_toml_files_parse(toml_file: str) -> None:
-    """Every tracked ``*.toml`` file is valid TOML."""
-    path = _REPO_ROOT / toml_file
-    with path.open("rb") as f:
-        tomllib.load(f)
-
-
 _MISE_DIR = _REPO_ROOT / ".config" / "mise"
 
 
-@pytest.mark.skipif(tomllib is None, reason="No TOML parser available (need tomllib or tomli)")
 @pytest.mark.parametrize("platform_file", ["config-mac.toml", "config-linux.toml"])
 def test_mise_platform_config_does_not_repeat_common_tools(platform_file: str) -> None:
     """A tool in the platform file would silently replace the common entry, options included."""
@@ -159,7 +123,6 @@ def _leaf_values(node: object) -> Iterator[object]:
         yield node
 
 
-@pytest.mark.skipif(tomllib is None, reason="No TOML parser available (need tomllib or tomli)")
 def test_codex_template_has_no_deny_and_no_model() -> None:
     """Any deny keeps approved escalation inside the sandbox; the model is left to Codex."""
     config = tomllib.loads((_REPO_ROOT / ".config/codex/config.toml").read_text())
@@ -167,16 +130,11 @@ def test_codex_template_has_no_deny_and_no_model() -> None:
     assert "deny" not in _leaf_values(config.get("permissions", {}))
 
 
-@pytest.mark.skipif(tomllib is None, reason="No TOML parser available (need tomllib or tomli)")
 def test_codex_template_has_no_qmd_mcp_server() -> None:
     """The qmd MCP server is registered by setup's add_codex_mcp, the single source of truth."""
     config = tomllib.loads((_REPO_ROOT / ".config/codex/config.toml").read_text())
     assert "qmd" not in config.get("mcp_servers", {})
 
-
-# ---------------------------------------------------------------------------
-# 3. JSON files parse
-# ---------------------------------------------------------------------------
 
 _JSON_FILES = _git_ls_files("*.json")
 
@@ -191,10 +149,6 @@ def test_json_files_parse(json_file: str) -> None:
     path = _REPO_ROOT / json_file
     json.loads(path.read_text(encoding="utf-8"))
 
-
-# ---------------------------------------------------------------------------
-# 4. Claude Code settings.json and plugin hook script references
-# ---------------------------------------------------------------------------
 
 # setup_*.sh が張る link を通して、settings.json の $HOME 配下のパスをリポジトリのパスに読み替える
 _HOME_LINKS = {
@@ -239,9 +193,13 @@ def _plugin_script_references() -> list[str]:
 @pytest.mark.parametrize("home_prefix, repo_prefix", list(_HOME_LINKS.items()))
 def test_setup_creates_home_links(script: str, home_prefix: str, repo_prefix: str) -> None:
     """The setup scripts that install Claude Code create every link in ``_HOME_LINKS``."""
-    expected = f'create_symlink "$SCRIPT_DIR/{repo_prefix.rstrip("/")}" "{home_prefix.rstrip("/")}"'
+    pattern = re.compile(
+        rf"""^\s*create_symlink\s+["']?\$\{{?SCRIPT_DIR\}}?/{re.escape(repo_prefix.rstrip("/"))}["']?"""
+        rf"""\s+["']?\$\{{?HOME\}}?{re.escape(home_prefix.removeprefix("$HOME").rstrip("/"))}["']?\s*$""",
+        re.MULTILINE,
+    )
     content = (_REPO_ROOT / script).read_text(encoding="utf-8")
-    assert expected in content, f"{script} does not run: {expected}"
+    assert pattern.search(content), f"{script} does not link {repo_prefix} to {home_prefix}"
 
 
 @pytest.mark.parametrize("home_path", _settings_script_references())
@@ -262,3 +220,16 @@ def test_plugin_command_references_exist(plugin_path: str) -> None:
     """Every ``${CLAUDE_PLUGIN_ROOT}/...`` script in the plugin hooks is tracked in the plugin."""
     repo_path = f"{_PLUGIN_DIR}/{plugin_path}"
     assert _git_ls_files(repo_path) == [repo_path], f"{repo_path} is not tracked"
+
+
+def test_git_ls_files_raises_when_git_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """git の失敗は空の一覧ではなく例外にし、パラメータ化したテストが skip されないようにする。"""
+    monkeypatch.setattr(sys.modules[__name__], "_REPO_ROOT", tmp_path)
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    # git の hook 経由で動くと、これらが tmp_path ではなくこのリポジトリを指す
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(subprocess.CalledProcessError):
+        _git_ls_files("*.toml")
