@@ -6,7 +6,11 @@
 if ! type fzf >/dev/null 2>&1; then return 0; fi
 
 # Use fzf completion and keybindings
-. <(fzf --zsh)
+if [ -n "$ZSH_VERSION" ]; then
+  . <(fzf --zsh)
+else
+  . <(fzf --bash)
+fi
 
 # Aliases.
 # Find repositories under golang directory structure
