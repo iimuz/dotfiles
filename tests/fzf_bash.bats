@@ -37,3 +37,36 @@ STUB
   run bash -c ". '$FZF_BASH' 2>&1; printf 'status=%s' \"\$?\""
   [ "$output" = "status=0" ]
 }
+
+@test "fzf.bash: errexit shell keeps going when fzf lacks the shell option" {
+  cat >"$BATS_TEST_TMPDIR/bin/fzf" <<'STUB'
+#!/bin/sh
+echo "unknown option: $1" >&2
+exit 2
+STUB
+  run bash -ec ". '$FZF_BASH' 2>&1; printf 'reached'"
+  [ "$status" -eq 0 ]
+  [ "$output" = "reached" ]
+}
+
+@test "fzf.bash: errexit zsh keeps going when fzf lacks the shell option" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  cat >"$BATS_TEST_TMPDIR/bin/fzf" <<'STUB'
+#!/bin/sh
+echo "unknown option: $1" >&2
+exit 2
+STUB
+  run zsh -fec ". '$FZF_BASH' 2>&1; printf 'reached'"
+  [ "$status" -eq 0 ]
+  [ "$output" = "reached" ]
+}
+
+@test "fzf.bash: shows other fzf errors instead of hiding them" {
+  cat >"$BATS_TEST_TMPDIR/bin/fzf" <<'STUB'
+#!/bin/sh
+echo "unknown option: --bogus" >&2
+exit 2
+STUB
+  run bash -c ". '$FZF_BASH' 2>&1"
+  [ "$output" = "unknown option: --bogus" ]
+}

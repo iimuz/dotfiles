@@ -6,14 +6,20 @@
 if ! type fzf >/dev/null 2>&1; then return 0; fi
 
 # Use fzf completion and keybindings
-# fzf older than 0.48 (e.g. distro packages) has no --bash/--zsh; skip quietly then.
-if [ -n "$ZSH_VERSION" ]; then
-  _fzf_init_script=$(fzf --zsh 2>/dev/null)
+if [ -n "$ZSH_VERSION" ]; then _fzf_shell=zsh; else _fzf_shell=bash; fi
+# The failure is checked in a condition so that a shell running with errexit does not exit.
+if _fzf_init_script=$(fzf "--$_fzf_shell" 2>/dev/null); then
+  eval "$_fzf_init_script"
 else
-  _fzf_init_script=$(fzf --bash 2>/dev/null)
+  # fzf older than 0.48 (e.g. distro packages) has no --bash/--zsh; skip quietly then,
+  # but show any other error such as a bad option in FZF_DEFAULT_OPTS.
+  _fzf_error=$(fzf "--$_fzf_shell" 2>&1 >/dev/null) || true
+  case "$_fzf_error" in
+    *"unknown option: --$_fzf_shell"*) ;;
+    *) printf '%s\n' "$_fzf_error" >&2 ;;
+  esac
 fi
-if [ -n "$_fzf_init_script" ]; then eval "$_fzf_init_script"; fi
-unset _fzf_init_script
+unset _fzf_shell _fzf_init_script _fzf_error
 
 # Aliases.
 # Find repositories under golang directory structure
