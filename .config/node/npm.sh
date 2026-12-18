@@ -16,7 +16,7 @@ if ! type npm >/dev/null 2>&1; then return 0; fi
 # 先にデフォルト値を設定しておく
 export NPM_USER_PREFIX=${XDG_DATA_HOME}/npm
 export NPM_USER_CACHE=${XDG_CACHE_HOME}/npm
-export NPM_USER_INIT=${XDG_CONFIG_HOM}/npm/config/npm-init.js
+export NPM_USER_INIT=${XDG_CONFIG_HOME}/npm/config/npm-init.js
 if [ "$(uname)" = "Darwin" ]; then # MacOS
   # MacOSの場合のみarm64/rosettaを切り替える
   if [ "$(uname -m)" = "arm64" ]; then # Apple silicon
