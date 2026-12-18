@@ -159,6 +159,7 @@
     }
   },
   "awaySummaryEnabled": false,
+  "agentPushNotifEnabled": false,
   "theme": "dark",
   "tui": "fullscreen",
   "viewMode": "focus",
