@@ -41,7 +41,7 @@ SCRIPT="$BATS_TEST_DIRNAME/../.config/bash/xdg-base.sh"
 }
 
 @test "xdg-base.sh: works under nounset when XDG_DATA_DIRS is unset" {
-  run env -u XDG_DATA_DIRS bash -uc ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
+  run env -u XDG_DATA_DIRS HOME="$BATS_TEST_TMPDIR" bash -uc ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
   [ "$status" -eq 0 ]
   [ "$output" = "/usr/local/share:/usr/share" ]
 }
@@ -60,4 +60,9 @@ SCRIPT="$BATS_TEST_DIRNAME/../.config/bash/xdg-base.sh"
   command -v zsh >/dev/null || skip "zsh is not installed"
   run env XDG_DATA_DIRS=/custom/share:/usr/local/share zsh -fc ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
   [ "$output" = "/custom/share:/usr/local/share:/usr/share" ]
+}
+
+@test "xdg-base.sh: keeps the caller's data_dirs variable" {
+  run bash -c "data_dirs=keep; . '$SCRIPT'; printf %s \"\$data_dirs\""
+  [ "$output" = "keep" ]
 }
