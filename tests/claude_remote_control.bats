@@ -41,3 +41,16 @@ STUB
   claude_remote_control x >/dev/null
   [ -z "${MISE_TRUSTED_CONFIG_PATHS+set}" ]
 }
+
+@test "cleanup deletes a bridge branch that shares its name with a tag" {
+  local repo="$BATS_TEST_TMPDIR/repo"
+  git init -q "$repo"
+  cd "$repo"
+  git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+  git branch bridge-foo
+  git tag bridge-foo
+  source "$SCRIPT"
+  run claude_remote_cleanup
+  [ "$status" -eq 0 ]
+  [ -z "$(git for-each-ref 'refs/heads/bridge-*')" ]
+}

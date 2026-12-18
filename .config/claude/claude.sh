@@ -1,6 +1,4 @@
 #!/bin/bash
-#
-# Claude code settings.
 
 if ! type claude >/dev/null 2>&1; then return 0; fi
 
@@ -25,7 +23,7 @@ function claude_remote_cleanup() {
     git worktree remove -f -f "$wt_path"
   done
 
-  git for-each-ref --format='%(refname:short)' 'refs/heads/bridge-*' | xargs -r git branch -D
+  git for-each-ref --format='%(refname:lstrip=2)' 'refs/heads/bridge-*' | xargs -r git branch -D
 
   git worktree prune
   echo "Cleanup complete."

@@ -29,4 +29,3 @@ quick-terminal-animation-duration = 0
 quick-terminal-autohide = false
 # global: のキーは Ghostty にアクセシビリティの権限が無いと効かない
 keybind = global:ctrl+grave_accent=toggle_quick_terminal
-

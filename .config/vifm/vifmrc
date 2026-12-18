@@ -11,16 +11,13 @@ elseif $EDITOR != ''
 endif
 
 set syscalls
-set trash
 set trashdir='~/.local/share/vifm/Trash'
 set vifminfo=dhistory,savedirs,chistory,state,tui,shistory,
             \phistory,fhistory,dirstack,registers,bookmarks,bmarks
 set history=100
 set nofollowlinks
 set sortnumbers
-set undolevels=100
 set vimhelp
-set norunexec
 set timefmt='%Y/%m/%d %H:%M:%S'
 set wildmenu
 set wildstyle=popup
@@ -69,9 +66,11 @@ filetype {*.avi,*.mp4,*.wmv,*.dat,*.3gp,*.ogv,*.mkv,*.mpg,*.mpeg,*.vob,
          \*.as[fx],*.unknown_video},
         \<video/*> $VIFM_OPEN %f
 filetype {*.xhtml,*.html,*.htm},<text/html> $VIFM_OPEN %f
+filetype {*.o},<application/x-object> nm %f | less
 filetype {*.[1-8]},<text/troff> man ./%c
 fileviewer {*.[1-8]},<text/troff> man ./%c | col -b
 filetype {*.bmp,*.jpg,*.jpeg,*.png,*.gif,*.xpm},<image/*> $VIFM_OPEN %f
+filetype {*.torrent},<application/x-bittorrent> $VIFM_OPEN %f
 
 filetype *.md5
        \ {Check MD5 hash sum}
