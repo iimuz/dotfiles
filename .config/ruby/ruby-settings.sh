@@ -1,8 +1,8 @@
-#!/usr/local/env bash
+#!/usr/bin/env bash
 #
 # ruby の設定
 
-# Gurad if command does not exist.
+# Guard if command does not exist.
 if ! type ruby >/dev/null 2>&1; then return 0; fi
 
 # === gemの環境変数設定

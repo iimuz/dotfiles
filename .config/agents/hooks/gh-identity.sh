@@ -25,7 +25,7 @@ if [ "${1:-}" = "--print" ]; then
 else
   [ -n "${CLAUDE_ENV_FILE:-}" ] || exit 0
   # 名義を自分で決める launcher は、CLAUDE_KEEP_GH_IDENTITY=1 でこの hook を止める。
-  # bot の名義で動く launcher は GH_CONFIG_DIR_AGENT も設定する。mise.toml が GH_CONFIG_DIR を GH_CONFIG_DIR_AGENT から解決するので、無いと mise exec -- gh は .env の GH_CONFIG_DIR を使う
+  # bot の名義を保つ launcher は GH_CONFIG_DIR_AGENT も設定する (mise.toml を参照)。
   [ "${CLAUDE_KEEP_GH_IDENTITY:-}" = "1" ] && exit 0
   target_dir="${CLAUDE_PROJECT_DIR:-$PWD}"
 fi
