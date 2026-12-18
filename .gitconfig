@@ -11,11 +11,11 @@
 
 [credential "https://github.com"]
   helper =
-  helper = !credential-gh-helper
+  helper = !gh auth git-credential
 
 [credential "https://gist.github.com"]
   helper =
-  helper = !credential-gh-helper
+  helper = !gh auth git-credential
 
 [delta]
   line-numbers = true
