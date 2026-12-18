@@ -16,7 +16,17 @@ SCRIPT="$BATS_TEST_DIRNAME/../.config/bash/xdg-base.sh"
 
 @test "xdg-base.sh: does not grow XDG_DATA_DIRS when sourced twice" {
   run env XDG_DATA_DIRS=/custom/share bash -c ". '$SCRIPT'; a=\$XDG_DATA_DIRS; . '$SCRIPT'; [ \"\$a\" = \"\$XDG_DATA_DIRS\" ] && printf %s \"\$a\""
-  [ "$output" = "/custom/share" ]
+  [ "$output" = "/usr/local/share:/usr/share:/custom/share" ]
+}
+
+@test "xdg-base.sh: adds only the missing standard dirs to XDG_DATA_DIRS" {
+  run env XDG_DATA_DIRS=/usr/share:/custom/share bash -c ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
+  [ "$output" = "/usr/local/share:/usr/share:/custom/share" ]
+}
+
+@test "xdg-base.sh: falls back to the XDG default when XDG_DATA_DIRS is unset" {
+  run env -u XDG_DATA_DIRS bash -c ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
+  [ "$output" = "/usr/local/share:/usr/share" ]
 }
 
 @test "xdg-base.sh: does not add ~/.local/share to LD_LIBRARY_PATH" {

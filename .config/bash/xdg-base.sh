@@ -5,7 +5,13 @@
 export XDG_CACHE_HOME=$HOME/.cache
 export XDG_CONFIG_DIRS=${XDG_CONFIG_DIRS:-/etc/xdg}
 export XDG_CONFIG_HOME=$HOME/.config
-export XDG_DATA_DIRS=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+for data_dir in /usr/share /usr/local/share; do
+  if [[ ":$XDG_DATA_DIRS:" != *":$data_dir:"* ]]; then
+    XDG_DATA_DIRS=$data_dir${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}
+  fi
+done
+unset data_dir
+export XDG_DATA_DIRS
 export XDG_DATA_HOME=$HOME/.local/share
 
 local_bin=$HOME/.local/bin
