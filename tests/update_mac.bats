@@ -159,13 +159,14 @@ assert_untouched_survive() {
 
 @test "update_mac.sh: fresh stamp skips weekly cleanup" {
   write_stamp "$(($(date +%s) - 86400))"
+  : >"$TEST_HOME/.npm/_cacache/index"
   run_update
   [ "$status" -eq 0 ]
   ! grep -q "^uv cache clean" "$STUB_LOG" || false
   ! grep -q "^go clean" "$STUB_LOG" || false
   ! grep -qE "^mise cache (clear|clean)( |$)" "$STUB_LOG" || false
   [ -d "$TEST_HOME/.local/share/pnpm/store/v11" ]
-  [ -d "$TEST_HOME/.npm/_cacache" ]
+  [ -f "$TEST_HOME/.npm/_cacache/index" ]
   grep -q "^uv cache prune" "$STUB_LOG"
 }
 
