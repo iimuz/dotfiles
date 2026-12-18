@@ -52,8 +52,9 @@ mise run setup
 
 ### コミット時の自動実行
 
-コミット時に lefthook が、ステージしたファイルに対して format と lint を実行します。
-Python、Bats、シェルのファイルをステージしたときは、`mise run test` で全テストも実行します。
-Markdown などそれ以外のファイルだけのコミットではテストを省きます。
+コミット時に lefthook が、ステージしたファイルのうち `lefthook.yml` の各ジョブの glob に一致するものに対して format と lint を実行します。
+一致する Python、Bats、シェルのファイルがあるときは、`mise run test` で全テストも実行します。
+glob は `**/*.sh` の形で、ディレクトリを含むパスにだけ一致します。
+`setup_mac.sh` のようなルート直下のファイルだけのコミットでは、整形、lint、テストのどれも実行しません。
 整形はファイルを書き換えて再ステージし、lint と test が失敗するとコミットを止めます。
 対象のジョブは `lefthook.yml` を見てください。
