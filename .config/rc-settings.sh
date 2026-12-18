@@ -8,7 +8,6 @@ if [ -n "$ZSH_VERSION" ]; then
 else
   _DOTFILES_CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
-readonly _DOTFILES_CONFIG_DIR
 
 # shell設定
 . "$_DOTFILES_CONFIG_DIR/bash/settings.sh"
