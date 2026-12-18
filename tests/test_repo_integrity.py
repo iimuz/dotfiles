@@ -8,11 +8,11 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-import tomllib
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -189,17 +189,73 @@ def _plugin_script_references() -> list[str]:
     return [match for command in _all_commands() for match in _PLUGIN_PATH_RE.findall(command)]
 
 
+_ASSIGN_RE = re.compile(r"^\s*(?:readonly\s+)?([A-Z_][A-Z0-9_]*)=(\S+)\s*$", re.MULTILINE)
+_VAR_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+_WORD_RE = re.compile(r"""'([^']*)'|"([^"]*)"|([^\s'"]+)""")
+# 実行時に決まる値は、比較のために記号のまま残す
+_RUNTIME_VARS = {"SCRIPT_DIR": "$SCRIPT_DIR", "HOME": "$HOME"}
+
+
+def _expand(text: str, variables: dict[str, str]) -> str:
+    return _VAR_RE.sub(lambda m: variables.get(m[1] or m[2], m[0]), text)
+
+
+def _bash_words(text: str, variables: dict[str, str]) -> list[str]:
+    """引用符を外し、単一引用符の外だけ変数を展開して、bash が渡す引数に近い形にする。"""
+    words = []
+    for match in re.finditer(r"""(?:'[^']*'|"[^"]*"|[^\s'"]+)+""", text):
+        parts = []
+        for single, double, bare in _WORD_RE.findall(match[0]):
+            # 単一引用符の中の $ は展開されないので、展開後の $HOME などと一致させない
+            parts.append(single.replace("$", "\\$") + _expand(double + bare, variables))
+        words.append("".join(parts))
+    return words
+
+
+def _symlink_pairs(content: str) -> set[tuple[str, str]]:
+    """``create_symlink`` に渡るリンク元とリンク先の組を、変数を展開して返す。"""
+    variables = dict(_RUNTIME_VARS)
+    for name, value in _ASSIGN_RE.findall(content):
+        if name not in _RUNTIME_VARS:
+            variables[name] = _bash_words(value, variables)[0]
+    pairs = set()
+    for line in content.splitlines():
+        words = _bash_words(line, variables) if line.strip() else []
+        if len(words) == 3 and words[0] == "create_symlink":
+            pairs.add((words[1], words[2]))
+    return pairs
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'create_symlink "$SCRIPT_DIR/.config/claude/statusline.py" "$HOME/.claude/statusline.py"',
+        'create_symlink "$CONFIG_PATH/claude/statusline.py" "${HOME}/.claude/statusline.py"',
+    ],
+)
+def test_symlink_pairs_expands_variables(line: str) -> None:
+    """同じリンクを作る指定は、変数の書き方によらず同じ組に解決する。"""
+    content = f"readonly CONFIG_PATH=$SCRIPT_DIR/.config\n  {line}\n"
+    assert _symlink_pairs(content) == {
+        ("$SCRIPT_DIR/.config/claude/statusline.py", "$HOME/.claude/statusline.py")
+    }
+
+
+def test_symlink_pairs_keeps_single_quoted_variables_literal() -> None:
+    """単一引用符の中の変数は bash が展開しないので、展開したパスと一致させない。"""
+    content = "create_symlink \"$SCRIPT_DIR/a\" '$HOME/a'\n"
+    assert ("$SCRIPT_DIR/a", "$HOME/a") not in _symlink_pairs(content)
+
+
 @pytest.mark.parametrize("script", ["setup_mac.sh", "setup_aarch64.sh"])
 @pytest.mark.parametrize("home_prefix, repo_prefix", list(_HOME_LINKS.items()))
 def test_setup_creates_home_links(script: str, home_prefix: str, repo_prefix: str) -> None:
     """The setup scripts that install Claude Code create every link in ``_HOME_LINKS``."""
-    pattern = re.compile(
-        rf"""^\s*create_symlink\s+["']?\$\{{?SCRIPT_DIR\}}?/{re.escape(repo_prefix.rstrip("/"))}["']?"""
-        rf"""\s+["']?\$\{{?HOME\}}?{re.escape(home_prefix.removeprefix("$HOME").rstrip("/"))}["']?\s*$""",
-        re.MULTILINE,
-    )
     content = (_REPO_ROOT / script).read_text(encoding="utf-8")
-    assert pattern.search(content), f"{script} does not link {repo_prefix} to {home_prefix}"
+    expected = (f"$SCRIPT_DIR/{repo_prefix.rstrip('/')}", home_prefix.rstrip("/"))
+    assert expected in _symlink_pairs(content), (
+        f"{script} does not link {repo_prefix} to {home_prefix}"
+    )
 
 
 @pytest.mark.parametrize("home_path", _settings_script_references())
