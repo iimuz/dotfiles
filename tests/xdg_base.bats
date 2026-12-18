@@ -39,3 +39,25 @@ SCRIPT="$BATS_TEST_DIRNAME/../.config/bash/xdg-base.sh"
   [ "$status" -ne 0 ]
   [ ! -e "$BATS_TEST_DIRNAME/../.config/bash/x11.sh" ]
 }
+
+@test "xdg-base.sh: works under nounset when XDG_DATA_DIRS is unset" {
+  run env -u XDG_DATA_DIRS bash -uc ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
+  [ "$status" -eq 0 ]
+  [ "$output" = "/usr/local/share:/usr/share" ]
+}
+
+@test "xdg-base.sh: keeps /usr/local/share ahead of /usr/share when only /usr/local/share is set" {
+  run env XDG_DATA_DIRS=/custom/share:/usr/local/share bash -c ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
+  [ "$output" = "/custom/share:/usr/local/share:/usr/share" ]
+}
+
+@test "xdg-base.sh: inserts /usr/local/share ahead of an existing /usr/share" {
+  run env XDG_DATA_DIRS=/custom/share:/usr/share bash -c ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
+  [ "$output" = "/custom/share:/usr/local/share:/usr/share" ]
+}
+
+@test "xdg-base.sh: gives the same XDG_DATA_DIRS in zsh" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  run env XDG_DATA_DIRS=/custom/share:/usr/local/share zsh -fc ". '$SCRIPT'; printf %s \"\$XDG_DATA_DIRS\""
+  [ "$output" = "/custom/share:/usr/local/share:/usr/share" ]
+}
