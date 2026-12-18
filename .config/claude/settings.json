@@ -3,9 +3,6 @@
   "attribution": {
     "sessionUrl": false
   },
-  "env": {
-    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0"
-  },
   "permissions": {
     "allow": [
       "Bash(cat *)",
@@ -17,7 +14,7 @@
       "Bash(gh pr view *)",
       "Bash(gh issue list *)",
       "Bash(gh issue view *)",
-      "Bash(gh repo view:*)",
+      "Bash(gh repo view *)",
       "Bash(git add *)",
       "Bash(git branch *)",
       "Bash(git checkout *)",
@@ -35,7 +32,6 @@
       "Bash(pwd)",
       "Bash(touch *)",
       "Bash(tree *)",
-      "Read(./**)",
       "Read(~/.claude/skills/**)",
       "Read(**/.config/agents/skills/**)",
       "Bash(**/.config/agents/skills/*/scripts/*.sh)",
@@ -65,17 +61,13 @@
       "Bash(wget * | bash)",
       "Edit(**/.env)",
       "Edit(**/.env.*)",
-      "Edit(./.env)",
-      "Edit(./.env.*)",
       "Read(~/.config/gh/**)",
       "Read(~/.config/gh-*/**)",
       "Read(~/.gnupg/**)",
       "Read(~/.ssh/**)",
       "Read(**/*.pem)",
       "Read(**/.env)",
-      "Read(**/.env.*)",
-      "Read(./.env)",
-      "Read(./.env.*)"
+      "Read(**/.env.*)"
     ],
     "defaultMode": "auto"
   },
@@ -104,54 +96,6 @@
       }
     }
   },
-  "sandbox": {
-    "enabled": false,
-    "failIfUnavailable": true,
-    "autoAllowBashIfSandboxed": true,
-    "allowUnsandboxedCommands": false,
-    "network": {
-      "allowedDomains": [
-        "api.anthropic.com",
-        "claude.ai",
-        "*.claude.com",
-        "github.com",
-        "*.githubusercontent.com",
-        "api.github.com",
-        "objects.githubusercontent.com",
-        "registry.npmjs.org",
-        "pypi.org",
-        "files.pythonhosted.org",
-        "crates.io",
-        "*.crates.io",
-        "malware-list.aikido.dev",
-        "proxy.golang.org",
-        "sum.golang.org",
-        "*.amazonaws.com",
-        "aws.amazon.com",
-        "docs.aws.amazon.com"
-      ],
-      "allowLocalBinding": true
-    },
-    "filesystem": {
-      "allowWrite": [
-        "./**",
-        "/tmp/**",
-        "/tmp/private/**",
-        "/var/folders/**",
-        "~/.aws/**",
-        "~/.cache/**",
-        "~/.npm/**",
-        "~/.local/state/mise/trusted-configs/**",
-        "~/.local/share/pnpm/**",
-        "~/.safe-chain/**",
-        "~/.safe-chain/certs/**",
-        "~/src/**"
-      ],
-      "denyRead": ["./.env", "./.env.*", "~/.gnupg/**", "~/.ssh/**"]
-    },
-    "enableWeakerNetworkIsolation": true,
-    "excludedCommands": ["docker *", "gh *"]
-  },
   "feedbackDrafts": "off",
   "modelSettings": {
     "claude-opus-5-5": {
@@ -163,6 +107,5 @@
   "theme": "dark",
   "tui": "fullscreen",
   "viewMode": "focus",
-  "teammateMode": "auto",
   "skipAutoPermissionPrompt": true
 }

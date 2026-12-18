@@ -262,3 +262,30 @@ def test_plugin_command_references_exist(plugin_path: str) -> None:
     """Every ``${CLAUDE_PLUGIN_ROOT}/...`` script in the plugin hooks is tracked in the plugin."""
     repo_path = f"{_PLUGIN_DIR}/{plugin_path}"
     assert _git_ls_files(repo_path) == [repo_path], f"{repo_path} is not tracked"
+
+
+# ---------------------------------------------------------------------------
+# 5. Claude Code settings.json carries no dead or redundant entries
+# ---------------------------------------------------------------------------
+
+
+def test_claude_settings_has_no_dead_or_redundant_entries() -> None:
+    """Disabled sandbox, default-valued keys, and rules covered by ``**/.env`` rules stay out."""
+    settings = json.loads((_REPO_ROOT / ".config/claude/settings.json").read_text())
+    permissions = settings["permissions"]
+    assert "sandbox" not in settings
+    assert "teammateMode" not in settings
+    assert "env" not in settings
+    assert not [rule for rule in permissions["allow"] if rule.endswith(":*)")]
+    assert "Read(./**)" not in permissions["allow"]
+    for rule in permissions["deny"]:
+        assert not rule.startswith(("Edit(./.env", "Read(./.env")), rule
+
+
+def test_sandbox_runtime_is_not_installed_or_linked() -> None:
+    """srt is unused; neither its package, its config, nor its symlink may return."""
+    assert not (_REPO_ROOT / ".config/sandbox-runtime").exists()
+    for path in [".config/mise/config-common.toml", "setup_mac.sh", "setup_aarch64.sh"]:
+        text = (_REPO_ROOT / path).read_text()
+        assert "sandbox-runtime" not in text
+        assert "srt-settings" not in text
