@@ -26,6 +26,7 @@ STUB
   cat >"$STUB_BIN/mktemp" <<'STUB'
 #!/bin/bash
 echo "mktemp $*" >>"$STUB_LOG"
+echo "mktemp $* @ $PWD" >>"$STUB_LOG.pwd"
 echo "$STUB_LOG.deb"
 STUB
   chmod +x "$STUB_BIN/mktemp"
@@ -158,6 +159,7 @@ LIST
   cat >"$STUB_BIN/mktemp" <<'STUB'
 #!/bin/bash
 echo "mktemp $*" >>"$STUB_LOG"
+echo "mktemp $* @ $PWD" >>"$STUB_LOG.pwd"
 echo "tmp.deb"
 STUB
   chmod +x "$STUB_BIN/mktemp"
