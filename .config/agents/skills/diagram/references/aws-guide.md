@@ -5,8 +5,7 @@
 AWS の構成図を Mermaid の `flowchart LR` で描く。
 AWS サービスのアイコンは Iconify から取り、ノードのラベルの中に HTML の `<img>` で埋め込む。
 
-image node (`nodeID@{img: ...}`) は使わない。
-理由は [SKILL.md](../SKILL.md) の「壊れやすい箇所」を見る。
+image node (`nodeID@{img: ...}`) の扱いは [SKILL.md](../SKILL.md) の「壊れやすい箇所」に従う。
 ラベルの中の `<img>` なら、読めないアイコンが空白になるだけで、図と文字のラベルは残る。
 
 `architecture-beta` は使わない。
