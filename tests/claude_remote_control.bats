@@ -32,6 +32,8 @@ STUB
   export MISE_TRUSTED_CONFIG_PATHS=/existing
   run claude_remote_control x
   [ "${lines[0]}" = "trusted=$PWD/.claude/worktrees/" ]
+  # run はサブシェルで動くので、上書きの漏れはテストのシェルで直接呼んで確かめる
+  claude_remote_control x >/dev/null
   [ "$MISE_TRUSTED_CONFIG_PATHS" = "/existing" ]
   unset MISE_TRUSTED_CONFIG_PATHS
   claude_remote_control x >/dev/null
