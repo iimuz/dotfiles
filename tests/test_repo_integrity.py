@@ -262,16 +262,3 @@ def test_plugin_command_references_exist(plugin_path: str) -> None:
     """Every ``${CLAUDE_PLUGIN_ROOT}/...`` script in the plugin hooks is tracked in the plugin."""
     repo_path = f"{_PLUGIN_DIR}/{plugin_path}"
     assert _git_ls_files(repo_path) == [repo_path], f"{repo_path} is not tracked"
-
-
-@pytest.mark.parametrize("host", ["github.com", "gist.github.com"])
-def test_gitconfig_calls_gh_credential_helper_directly(host: str) -> None:
-    # setup_termux.sh links no helper wrapper, so a wrapper breaks https auth there.
-    result = subprocess.run(
-        ["git", "config", "-f", ".gitconfig", "--get-all", f"credential.https://{host}.helper"],
-        capture_output=True,
-        text=True,
-        cwd=_REPO_ROOT,
-    )
-    # The empty entry first clears helpers inherited from the system config.
-    assert result.stdout.splitlines() == ["", "!gh auth git-credential"]

@@ -10,6 +10,7 @@
   autocrlf = input
 
 [credential "https://github.com"]
+  # The empty helper clears helpers inherited from the system config.
   helper =
   helper = !gh auth git-credential
 
