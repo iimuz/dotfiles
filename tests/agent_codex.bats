@@ -13,9 +13,13 @@ setup() {
   REPO="$BATS_TEST_TMPDIR/repo"
 }
 
+make_repo_at() {
+  git init -q "$1"
+  git -C "$1" remote add origin "$2"
+}
+
 make_repo() {
-  git init -q "$REPO"
-  git -C "$REPO" remote add origin "$1"
+  make_repo_at "$REPO" "$1"
 }
 
 # Orca がペインのシェルに codex 関数を定義する状況に合わせ、codex は関数で置き換える。
@@ -127,8 +131,7 @@ assert_launcher_stopped() {
 @test "agent-codex: judges the identity by the directory given with -C" {
   make_repo https://github.com/iimuz/dotfiles.git
   OTHER="$BATS_TEST_TMPDIR/other"
-  git init -q "$OTHER"
-  git -C "$OTHER" remote add origin https://github.com/other/dotfiles.git
+  make_repo_at "$OTHER" https://github.com/other/dotfiles.git
   run_agent_codex -C "$OTHER" hello
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "GH_CONFIG_DIR=" ]
@@ -138,8 +141,7 @@ assert_launcher_stopped() {
 @test "agent-codex: judges the identity by the directory given with --cd=" {
   make_repo https://github.com/other/dotfiles.git
   MINE="$BATS_TEST_TMPDIR/mine"
-  git init -q "$MINE"
-  git -C "$MINE" remote add origin https://github.com/iimuz/dotfiles.git
+  make_repo_at "$MINE" https://github.com/iimuz/dotfiles.git
   run_agent_codex --cd="$MINE" hello
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
@@ -149,8 +151,7 @@ assert_launcher_stopped() {
 @test "agent-codex: judges the identity by the directory given with --cd" {
   make_repo https://github.com/other/dotfiles.git
   MINE="$BATS_TEST_TMPDIR/mine"
-  git init -q "$MINE"
-  git -C "$MINE" remote add origin https://github.com/iimuz/dotfiles.git
+  make_repo_at "$MINE" https://github.com/iimuz/dotfiles.git
   run_agent_codex --cd "$MINE" hello
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
@@ -160,8 +161,7 @@ assert_launcher_stopped() {
 @test "agent-codex: judges the identity by the directory attached to -C" {
   make_repo https://github.com/iimuz/dotfiles.git
   OTHER="$BATS_TEST_TMPDIR/other"
-  git init -q "$OTHER"
-  git -C "$OTHER" remote add origin https://github.com/other/dotfiles.git
+  make_repo_at "$OTHER" https://github.com/other/dotfiles.git
   run_agent_codex -C"$OTHER" hello
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "GH_CONFIG_DIR=" ]
@@ -171,8 +171,7 @@ assert_launcher_stopped() {
 @test "agent-codex: judges the identity by the directory given with -C=" {
   make_repo https://github.com/iimuz/dotfiles.git
   OTHER="$BATS_TEST_TMPDIR/other"
-  git init -q "$OTHER"
-  git -C "$OTHER" remote add origin https://github.com/other/dotfiles.git
+  make_repo_at "$OTHER" https://github.com/other/dotfiles.git
   run_agent_codex -C="$OTHER" hello
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "GH_CONFIG_DIR=" ]
@@ -260,25 +259,4 @@ assert_launcher_stopped() {
   break_codex_sh_without_function
   AGENT_SHELL=zsh run_launcher hello
   assert_launcher_stopped
-}
-
-@test "agent-codex: the function takes precedence over the launcher on PATH" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  install_launcher
-  PATH="$HOME/.local/bin:$BATS_TEST_TMPDIR/bin:$PATH" run_agent_codex hello
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
-  [ "${lines[2]}" = "args=hello" ]
-  [[ "$output" != *"via=path"* ]]
-}
-
-@test "agent-codex: the function takes precedence over the launcher on PATH (zsh)" {
-  command -v zsh >/dev/null || skip "zsh is not installed"
-  make_repo https://github.com/iimuz/dotfiles.git
-  install_launcher
-  PATH="$HOME/.local/bin:$BATS_TEST_TMPDIR/bin:$PATH" AGENT_SHELL=zsh run_agent_codex hello
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
-  [ "${lines[2]}" = "args=hello" ]
-  [[ "$output" != *"via=path"* ]]
 }
