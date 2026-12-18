@@ -75,7 +75,6 @@ function set_bashrc() {
     local -r rcfile="$HOME/.bashrc"
   fi
 
-  # Skip when the rc file already loads it.
   if grep -qF -- "$filename" "$rcfile" 2>/dev/null; then
     echo "already setting in $rcfile: $filename"
     return 0
