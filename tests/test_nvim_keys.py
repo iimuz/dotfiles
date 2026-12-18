@@ -10,7 +10,7 @@ import pytest
 
 NVIM = Path(__file__).resolve().parent.parent / ".config" / "nvim"
 # lhs は <Leader> の部分だけ大小文字を区別しない (後続のキーは区別する)
-KEY = re.compile(r'"<[Ll]eader>([^"]+)"')
+KEY = re.compile(r'"(?i:<leader>)([^"]+)"')
 
 
 def leader_keys(text: str) -> list[str]:
@@ -23,7 +23,8 @@ def leader_keys(text: str) -> list[str]:
 
 
 def test_leader_keys_ignore_leader_case() -> None:
-    assert leader_keys('"<leader>wp", "<Leader>wp", "<Leader>wP"') == [
+    assert leader_keys('"<leader>wp", "<LEADER>wp", "<Leader>wp", "<Leader>wP"') == [
+        "<Leader>wp",
         "<Leader>wp",
         "<Leader>wp",
         "<Leader>wP",
