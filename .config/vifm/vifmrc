@@ -1,5 +1,4 @@
 " vim: filetype=vifm :
-" vifm 付属のサンプルから、使っている設定だけを残している。
 
 if executable('nvim')
     set vicmd=nvim
