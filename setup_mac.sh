@@ -7,11 +7,10 @@ set -o pipefail
 # === 共通パスの設定
 SCRIPT_DIR=
 SCRIPT_DIR=$(
-  cd "$(dirname "${BASH_SOURCE:-0}")"
+  cd "$(dirname "${BASH_SOURCE[0]}")"
   pwd
 )
 readonly SCRIPT_DIR
-readonly CONFIG_PATH=$SCRIPT_DIR/.config
 
 # Load shared helper functions
 . "$SCRIPT_DIR/lib/setup-common.sh"
@@ -24,7 +23,7 @@ if [ ! -x /opt/homebrew/bin/brew ]; then
 fi
 
 # 各種設定ファイルの配置もしくは読み込み設定
-set_bashrc "$CONFIG_PATH/rc-settings.sh"
+set_bashrc "$SCRIPT_DIR/.config/rc-settings.sh"
 
 # === bash
 if type bash >/dev/null 2>&1; then
@@ -43,8 +42,7 @@ if type claude >/dev/null 2>&1; then
   create_symlink "$SCRIPT_DIR/.config/sandbox-runtime/.srt-settings.json" "$HOME/.srt-settings.json"
 
   # Setup MCP
-  # qmd の rerank を使う検索は HTTP の MCP の既定の 60 秒を超えるので timeout を延ばす
-  add_claude_mcp qmd '{"type":"http","url":"http://localhost:8181/mcp","timeout":180000}'
+  add_claude_mcp qmd "$CLAUDE_QMD_MCP_JSON"
   # AWS MCP Server はドキュメントを引くためだけに使う。アカウントは aws-config.sh の read-only プロファイルで
   # Bash の aws から読むので、--read-only で run_script を隠す。--skip-auth は資格情報の無い端末でも起動させる
   add_claude_mcp aws-mcp '{"type":"stdio","command":"mcp-proxy-for-aws-cli","args":["https://aws-mcp.us-east-1.api.aws/mcp","--read-only","--skip-auth"]}'
@@ -112,7 +110,6 @@ fi
 # === neovim
 if type nvim >/dev/null 2>&1; then
   create_symlink "$SCRIPT_DIR/.config/nvim" "$HOME/.config/nvim"
-  # create_symlink "$SCRIPT_DIR/.config/nvim/mcphub" "$HOME/.config/mcphub"
 fi
 # === orca
 # Brewfile の cask が入れる CLI の名前は、Linux の deb と違って orca である
