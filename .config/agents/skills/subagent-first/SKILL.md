@@ -49,13 +49,13 @@ main agent はこのテンプレートをすべての dispatch の prompt に貼
 
 ```yaml
 status: success | failure | blocked
-summary: # 数行
-evidence: # file:line と短い抜粋。結論を支えるものだけ
-confirmed: # 確かめた事実 (read-only の subagent では必須)
-hypotheses: # まだ確かめていない考え (read-only の subagent では必須)
-rejected: # 否定した仮説と、その理由 (read-only の subagent では必須)
-unverified: # 実行できなかった確認
-files_changed: # edit-allowed の subagent だけ
+summary: # a few lines
+evidence: # file:line with a short excerpt, only what supports the conclusion
+confirmed: # facts you verified (required for a read-only subagent)
+hypotheses: # ideas you have not verified yet (required for a read-only subagent)
+rejected: # hypotheses you ruled out, with the reason (required for a read-only subagent)
+unverified: # checks you could not run
+files_changed: # edit-allowed subagent only
 next_action:
 ```
 

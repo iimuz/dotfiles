@@ -6,8 +6,7 @@ AWS の構成図を Mermaid の `flowchart LR` で描く。
 AWS サービスのアイコンは Iconify から取り、ノードのラベルの中に HTML の `<img>` で埋め込む。
 
 image node (`nodeID@{img: ...}`) は使わない。
-Mermaid は画像の読み込みの失敗を捕まえないので、アイコンが 1 つでも読めないと図全体が `Syntax error in text` の図に置き換わる。
-GitHub のファイル表示のように外部の画像を読まない表示先や、URL の誤りで起きる。
+理由は [SKILL.md](../SKILL.md) の「壊れやすい箇所」を見る。
 ラベルの中の `<img>` なら、読めないアイコンが空白になるだけで、図と文字のラベルは残る。
 
 `architecture-beta` は使わない。
