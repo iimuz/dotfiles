@@ -10,7 +10,6 @@ lefthook-local.yml
 # === mise
 .mise.local.toml
 mise.local.toml
-mise-tasks
 mise-tasks/
 
 # === playwright-cli
