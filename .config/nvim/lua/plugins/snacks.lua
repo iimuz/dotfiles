@@ -173,7 +173,7 @@ return {
 			desc = "Snacks: Goto Definition",
 		},
 		{
-			"<Leader>gD",
+			"<Leader>wD",
 			function()
 				require("snacks").picker.lsp_declarations()
 			end,

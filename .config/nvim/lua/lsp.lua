@@ -29,9 +29,6 @@ function M.setup()
 				vim.diagnostic.open_float,
 				{ desc = "⭐︎LSP: Show line diagnostics.", buffer = ctx.buf }
 			)
-			set("n", "<Leader>lf", function()
-				vim.lsp.buf.format({ async = true })
-			end, { desc = "⭐︎LSP: Formatting.", buffer = ctx.buf })
 			set(
 				"n",
 				"<Leader>ll",
