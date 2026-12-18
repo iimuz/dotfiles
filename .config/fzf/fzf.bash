@@ -6,11 +6,14 @@
 if ! type fzf >/dev/null 2>&1; then return 0; fi
 
 # Use fzf completion and keybindings
+# fzf older than 0.48 (e.g. distro packages) has no --bash/--zsh; skip quietly then.
 if [ -n "$ZSH_VERSION" ]; then
-  . <(fzf --zsh)
+  _fzf_init_script=$(fzf --zsh 2>/dev/null)
 else
-  . <(fzf --bash)
+  _fzf_init_script=$(fzf --bash 2>/dev/null)
 fi
+if [ -n "$_fzf_init_script" ]; then eval "$_fzf_init_script"; fi
+unset _fzf_init_script
 
 # Aliases.
 # Find repositories under golang directory structure
