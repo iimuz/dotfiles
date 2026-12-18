@@ -47,23 +47,30 @@ STUB
   [ ! -f "$ARGS_LOG" ]
 }
 
-@test "notify.sh: skips osascript in headless sessions (CLAUDE_CODE_ENTRYPOINT=sdk-cli)" {
-  run env CLAUDE_CODE_ENTRYPOINT=sdk-cli "$NOTIFY_SH" stop
-  [ "$status" -eq 0 ]
-  [ ! -f "$ARGS_LOG" ]
+@test "notify.sh: skips every event in headless sessions (CLAUDE_CODE_ENTRYPOINT=sdk-cli)" {
+  for event in stop notification; do
+    run env CLAUDE_CODE_ENTRYPOINT=sdk-cli "$NOTIFY_SH" "$event"
+    [ "$status" -eq 0 ]
+    [ ! -f "$ARGS_LOG" ]
+  done
 }
 
-@test "notify.sh: skips notification events in headless sessions (CLAUDE_CODE_ENTRYPOINT=sdk-cli)" {
-  run env CLAUDE_CODE_ENTRYPOINT=sdk-cli "$NOTIFY_SH" notification
+@test "notify.sh: stop shows 作業完了" {
+  run env CLAUDE_CODE_ENTRYPOINT=cli "$NOTIFY_SH" stop
   [ "$status" -eq 0 ]
-  [ ! -f "$ARGS_LOG" ]
+  grep -qF '"作業完了"' "$ARGS_LOG"
 }
 
-@test "notify.sh: calls osascript from the cli entrypoint" {
+@test "notify.sh: notification shows 入力待ち" {
   run env CLAUDE_CODE_ENTRYPOINT=cli "$NOTIFY_SH" notification
   [ "$status" -eq 0 ]
-  [ -f "$ARGS_LOG" ]
-  grep -qF "display notification" "$ARGS_LOG"
+  grep -qF '"入力待ち"' "$ARGS_LOG"
+}
+
+@test "notify.sh: skips osascript for an unknown event" {
+  run env CLAUDE_CODE_ENTRYPOINT=cli "$NOTIFY_SH" unknown
+  [ "$status" -eq 0 ]
+  [ ! -f "$ARGS_LOG" ]
 }
 
 @test "notify.sh: skips osascript inside Orca (ORCA_AGENT_HOOK_PORT and ORCA_PANE_KEY set)" {

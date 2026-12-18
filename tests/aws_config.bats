@@ -21,11 +21,12 @@ unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOK
 LINES
 }
 
-@test "aws-config.sh: appends the exports to CLAUDE_ENV_FILE" {
+@test "aws-config.sh: appends the exports to CLAUDE_ENV_FILE and does not create the agent config" {
   run_hook
   [ "$status" -eq 0 ]
   [ -z "$output" ]
   diff <(expected_lines) "$ENV_FILE"
+  [ ! -e "$HOME/.aws/agent/config" ]
 }
 
 @test "aws-config.sh: keeps lines already in CLAUDE_ENV_FILE" {
@@ -36,13 +37,6 @@ LINES
     echo "export FOO='bar'"
     expected_lines
   ) "$ENV_FILE"
-}
-
-@test "aws-config.sh: points at the agent config even when it does not exist" {
-  run_hook
-  [ "$status" -eq 0 ]
-  diff <(expected_lines) "$ENV_FILE"
-  [ ! -e "$HOME/.aws/agent/config" ]
 }
 
 @test "aws-config.sh: does nothing without CLAUDE_ENV_FILE" {

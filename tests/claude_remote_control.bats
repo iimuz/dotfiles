@@ -10,6 +10,7 @@ setup() {
   cat >"$stub_bin/claude" <<'STUB'
 #!/bin/bash
 echo "trusted=$MISE_TRUSTED_CONFIG_PATHS"
+printf 'arg=%s\n' "$@"
 STUB
   chmod +x "$stub_bin/claude"
   PATH="$stub_bin:$PATH"
@@ -22,22 +23,27 @@ STUB
   source "$SCRIPT"
   run claude_remote_control x
   [ "$status" -eq 0 ]
-  [ "$output" = "trusted=$PWD/.claude/worktrees/" ]
+  [ "${lines[0]}" = "trusted=$PWD/.claude/worktrees/" ]
 }
 
-@test "overrides an existing MISE_TRUSTED_CONFIG_PATHS and does not leak it" {
+@test "overrides an existing MISE_TRUSTED_CONFIG_PATHS without changing the calling shell" {
   cd "$WORK_DIR"
   source "$SCRIPT"
   export MISE_TRUSTED_CONFIG_PATHS=/existing
   run claude_remote_control x
-  [ "$output" = "trusted=$PWD/.claude/worktrees/" ]
+  [ "${lines[0]}" = "trusted=$PWD/.claude/worktrees/" ]
   [ "$MISE_TRUSTED_CONFIG_PATHS" = "/existing" ]
-}
-
-@test "does not set MISE_TRUSTED_CONFIG_PATHS in the calling shell" {
-  cd "$WORK_DIR"
-  source "$SCRIPT"
   unset MISE_TRUSTED_CONFIG_PATHS
   claude_remote_control x >/dev/null
   [ -z "${MISE_TRUSTED_CONFIG_PATHS+set}" ]
+}
+
+@test "names the session after the directory by default and passes the fixed flags" {
+  cd "$WORK_DIR"
+  source "$SCRIPT"
+  run claude_remote_control
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s\n' "${lines[@]:1}")" = "$(printf '%s\n' \
+    arg=remote-control arg=--name arg=work arg=--spawn arg=worktree \
+    arg=--permission-mode arg=auto arg=--no-create-session-in-dir)" ]
 }
