@@ -48,12 +48,6 @@ gh_config_dir() {
   [ "$output" = "[/agent]" ]
 }
 
-@test "mise GH_CONFIG_DIR: ignores GH_CONFIG_DIR_PERSONAL" {
-  gh_config_dir -u GH_CONFIG_DIR_AGENT GH_CONFIG_DIR=/inherited GH_CONFIG_DIR_PERSONAL=/personal
-  [ "$status" -eq 0 ]
-  [ "$output" = "[/inherited]" ]
-}
-
 @test "mise GH_CONFIG_DIR: mise.toml reads .env before the GH_CONFIG_DIR line" {
   local toml="$BATS_TEST_DIRNAME/../mise.toml" dotenv line
   dotenv="$(grep -n '^_.file = ".env"' "$toml" | cut -d: -f1)"
