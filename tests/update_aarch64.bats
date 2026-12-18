@@ -20,9 +20,15 @@ exit 0
 STUB
   chmod +x "$STUB_BIN/stub"
   # mktemp も stub にする (macOS の mktemp は --suffix を受け付けない)
-  for c in sudo gh mise mktemp orca-ide claude playwright-cli; do
+  for c in sudo gh mise orca-ide claude playwright-cli; do
     ln -s stub "$STUB_BIN/$c"
   done
+  cat >"$STUB_BIN/mktemp" <<'STUB'
+#!/bin/bash
+echo "mktemp $*" >>"$STUB_LOG"
+echo "$STUB_LOG.deb"
+STUB
+  chmod +x "$STUB_BIN/mktemp"
 
   cat >"$STUB_BIN/snap" <<'STUB'
 #!/bin/bash
@@ -145,4 +151,18 @@ LIST
   run_update
   [ "$status" -eq 0 ]
   grep -q "^mise exec -- gh release download -R stablyai/orca .* @ $repo\$" "$STUB_LOG.pwd"
+}
+
+@test "update_aarch64.sh: orca deb uses an absolute path when mktemp returns a relative one" {
+  rm "$STUB_BIN/mktemp"
+  cat >"$STUB_BIN/mktemp" <<'STUB'
+#!/bin/bash
+echo "mktemp $*" >>"$STUB_LOG"
+echo "tmp.deb"
+STUB
+  chmod +x "$STUB_BIN/mktemp"
+  run_update
+  [ "$status" -eq 0 ]
+  grep -q "^mise exec -- gh release download .* -O $TEST_HOME/tmp.deb " "$STUB_LOG"
+  grep -qx "sudo apt-get install -y $TEST_HOME/tmp.deb" "$STUB_LOG"
 }

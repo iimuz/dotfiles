@@ -32,6 +32,8 @@ fi
 # deb は自動更新されないので最新の release を入れ直す
 if type orca-ide >/dev/null 2>&1 && type gh >/dev/null 2>&1; then
   orca_deb=$(mktemp --suffix=.deb)
+  # TMPDIR が相対パスだと mktemp も相対パスを返し、リポジトリで動く取得と $HOME で動く install が別のファイルを指すため。
+  [[ $orca_deb = /* ]] || orca_deb="$PWD/$orca_deb"
   (cd "$SCRIPT_DIR" && mise exec -- gh release download -R stablyai/orca -p 'orca-ide_*_arm64.deb' -O "$orca_deb" --clobber)
   sudo apt-get install -y "$orca_deb"
   rm -f "$orca_deb"
