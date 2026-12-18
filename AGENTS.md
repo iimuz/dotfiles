@@ -3,28 +3,17 @@
 ## Repository Overview
 
 Personal dotfiles repository for cross-platform shell configuration and tool setup.
-Languages: Bash, Zsh, Lua, Python (hooks/tests), TOML. No Homebrew on non-macOS environments.
+Languages: Bash, Zsh, Lua, Python (statusline.py, gh-ops scripts, tests), TOML. No Homebrew on non-macOS environments.
 
-## Development Setup
+## Development
 
-Requires mise.
-
-```bash
-mise run setup # install all tools
-```
-
-## Commands
-
-- Lint: `mise run lint`
-- Format: `mise run format`
-- Test: `mise run test` (runs pytest and bats)
-
-Run `mise run format` and `mise run lint` after any modifications.
+セットアップとコマンドは README.md の Development を見る。
+変更したら `mise run format` と `mise run lint` を実行する。
 
 ## Architecture
 
 - `.config/`: Tool configurations organized by tool name (one subdirectory per tool)
-  - `.config/mise/`: Global mise configs. Each `setup_*.sh` symlinks `config-common.toml`
+  - `.config/mise/`: Global mise configs. `setup_mac.sh` and `setup_aarch64.sh` symlink `config-common.toml`
     (tools, env, and settings shared by every platform) to `~/.config/mise/config.toml`, and
     the matching `config-{platform}.toml` (platform-only tools, settings, and env) to
     `~/.config/mise/config.local.toml`, which mise reads with higher priority
@@ -36,43 +25,31 @@ Run `mise run format` and `mise run lint` after any modifications.
       file by hand
   - `.config/agents/`: 複数のコーディングエージェントが共有するファイルを置く。
     ツールごとに 1 ディレクトリとする規則の例外で、1 つのエージェントだけの設定はそのエージェントのディレクトリに置く。
-    `AGENTS.md` は全体の指示で、各エージェントが全体の指示を読むパスに `setup_*.sh` がこのファイルへの symlink を張る
+    `AGENTS.md` は全体の指示で、各エージェントが全体の指示を読むパスに `setup_mac.sh` と `setup_aarch64.sh` がこのファイルへの symlink を張る
   - `.config/claude/`: Claude Code user settings managed as dotfiles (settings.json,
     statusline.py); distinct from `.claude/` (runtime directory used by
-    the Claude Code process). `statusline.py` is the statusLine command: it renders the
-    terminal status line from statusLine stdin JSON, and on macOS also writes a RunCat Neo
-    custom-metrics snapshot (`~/.claude/runcat-usage.json`: 5h / 7d rate limits and the
-    current-month ccusage cost). Register that file in RunCat Neo (Settings -> Metrics ->
-    Custom Metrics; macOS only).
-    - `settings.json` is not linked: `setup_*.sh`, `update_*.sh`, and `mise run claude:apply`
+    the Claude Code process). `statusline.py` の用途と RunCat Neo への登録手順は docstring を見る
+    - `settings.json` is not linked: `setup_mac.sh`, `setup_aarch64.sh`, `update_*.sh`, and `mise run claude:apply`
       merge its keys into the real `~/.claude/settings.json` (`apply_claude_settings`), keeping
       keys only the machine has. Keys removed here stay on the machine; `mise run claude:drift`
       shows them, leftover non-Orca hooks, and local values worth copying back
     - Do not add `hooks` to `settings.json`: Orca writes its hooks there. Hooks live in the
-      `dotfiles-hooks` plugin under `marketplace/`, which `setup_*.sh` registers
+      `dotfiles-hooks` plugin under `marketplace/`, which `setup_mac.sh` and `setup_aarch64.sh` register
   - Other tool configs follow the same one-directory-per-tool pattern
-- `.claude/`: Claude Code runtime directory (settings.json, agents, commands/)
-- `mise.toml`: Tool versions and inline task definitions (`setup`, `format`,
-  `lint`, `test`); tasks that need a real script go in `scripts/` and are
-  referenced from `mise.toml` (none currently)
-  - Repositories under the personal account read `.env` first and then resolve
-    `GH_CONFIG_DIR` from `GH_CONFIG_DIR_AGENT`, falling back to the `.env` or inherited
-    value (see the `GH_CONFIG_DIR` line in `mise.toml`), so the bot switch by
-    `.config/agents/hooks/gh-identity.sh` also reaches `mise exec -- gh`. A machine whose
-    personal gh config directory is not gh's default writes `GH_CONFIG_DIR` in each
-    repository's `.env`
+- `.claude/`: Claude Code runtime directory (settings.json)
+- `mise.toml`: Tool versions and inline task definitions
+  - Repositories under the personal account resolve `GH_CONFIG_DIR` so the bot switch by
+    `.config/agents/hooks/gh-identity.sh` also reaches `mise exec -- gh` (see `mise.toml`).
+    A machine whose personal gh config directory is not gh's default writes `GH_CONFIG_DIR`
+    in each repository's `.env`
 - `docs/`: Design documents and ADRs
 - `lib/`: Shared shell libraries sourced by setup scripts (e.g. `setup-common.sh`)
-- `tests/`: Test suites — pytest (hook scripts, repository integrity) and bats
-  (shell helper functions in `lib/`); both run via `mise run test`
-- `lefthook.yml`: Git hook definitions. pre-commit runs format → lint + test automatically;
-  post-checkout copies the primary checkout's `.env` into a newly added worktree and never
-  overwrites an existing one (`.worktreeinclude` does the same for worktrees Claude Code creates)
+- `tests/`: Test suites, run via `mise run test`
+- `lefthook.yml`: Git hook definitions (see the file for the pre-commit and post-checkout jobs)
 - `setup_*.sh` / `update_*.sh` / `cleanup_*.sh`: Platform-specific environment setup, update, and cleanup scripts at root
 
 ## Platform Setup Scripts
 
-Platform-specific setup scripts follow the `setup_*.sh` pattern; update scripts follow `update_*.sh`.
 Run `setup_*.sh` from the primary checkout: from a linked worktree they stop at `refuse_linked_worktree`
 (`lib/setup-common.sh`), because the `$HOME` config they write would point into the worktree and outlive it.
 

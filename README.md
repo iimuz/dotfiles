@@ -40,17 +40,18 @@ mise が必要です。
 mise run setup
 ```
 
-内部で `mise install` と `lefthook install` を実行します。
+通常のチェックアウトでは `lefthook install` で git hook を入れます。
+git worktree では何もしません。
+ツールは `setup_*.sh` が入れます。
 
-### Linting and Formatting
+### コマンド
 
-各コミット時に lefthook を通じて以下のツールが自動実行されます。
+- Lint: `mise run lint`
+- Format: `mise run format` (検査だけなら `mise run format:check`)
+- Test: `mise run test` (pytest と bats)
 
-- shfmt: Shell script formatter (`*.sh`)
-- shellcheck: Shell script linter (`*.sh`)
-- taplo: TOML formatter (`*.toml`)
-- prettier: Markdown formatter (`*.md`)
-- markdownlint-cli2: Markdown linter (`*.md`)
+### コミット時の自動実行
 
-> Note: Formatters apply changes automatically and re-stage the corrected files.
-> Linters will block the commit if issues are found.
+コミット時に lefthook が、ステージしたファイルに対して format、lint、test を実行します。
+整形はファイルを書き換えて再ステージし、lint と test が失敗するとコミットを止めます。
+対象のジョブは `lefthook.yml` を見てください。
