@@ -35,9 +35,19 @@
 
 @test "setup scripts install mise tools before safe-chain setup" {
   for f in setup_mac.sh setup_aarch64.sh; do
-    install_line=$(grep -n "^  mise install$" "$BATS_TEST_DIRNAME/../$f" | cut -d: -f1)
+    install_line=$(grep -n "^ *mise install$" "$BATS_TEST_DIRNAME/../$f" | cut -d: -f1)
     setup_line=$(grep -n "setup_safe_chain" "$BATS_TEST_DIRNAME/../$f" | cut -d: -f1)
     [ -n "$install_line" ]
     [ "$install_line" -lt "$setup_line" ]
   done
+}
+
+@test "setup scripts run mise install and safe-chain setup outside the caller's directory" {
+  for f in setup_mac.sh setup_aarch64.sh; do
+    grep -B1 -E "^ +mise install$" "$BATS_TEST_DIRNAME/../$f" | grep -qE '^ +cd "\$HOME"$'
+  done
+}
+
+@test "setup_aarch64.sh: puts the mise installer's bin dir on PATH" {
+  grep -A1 "curl https://mise.run | sh" "$BATS_TEST_DIRNAME/../setup_aarch64.sh" | grep -qF 'export PATH="$HOME/.local/bin:$PATH"'
 }
