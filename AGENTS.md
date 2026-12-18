@@ -80,5 +80,3 @@ Run `setup_*.sh` from the primary checkout: from a linked worktree they stop at 
 
 The CI workflow (`.github/workflows/ci.yml`) runs `mise run lint`, `mise run test`, and
 `mise run format:check` as parallel jobs.
-Platform-specific mise configs are loaded only via symlinks created by `setup_*.sh` scripts,
-so they are not present in the CI environment.
