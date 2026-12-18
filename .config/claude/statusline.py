@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RunCat Neo - Claude Code usage metrics for the statusLine command.
+"""Claude Code statusLine command: renders the terminal status line (RunCat Neo metrics on macOS).
 
 Invoked by Claude Code as its ``statusLine.command``. On each turn it:
 
@@ -36,14 +36,17 @@ from pathlib import Path
 TITLE = "Claude Code"
 SYMBOL = "staroflife"
 COST_TTL_SECONDS = 600
-LOCK_MAX_AGE_SECONDS = 120
+CCUSAGE_TIMEOUT_SECONDS = 120
+# _run_ccusage may run ccusage twice (offline, then online); a lock that expires sooner lets a
+# second refresh start while the first is still running.
+LOCK_MAX_AGE_SECONDS = CCUSAGE_TIMEOUT_SECONDS * 2 + 60
 
 ANSI_CYAN = "\x1b[36m"
 ANSI_BRIGHT_BLACK = "\x1b[90m"
 ANSI_RESET = "\x1b[0m"
 
 CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude"))
-OUT_FILE = Path(os.environ.get("RUNCAT_OUT_FILE") or (CLAUDE_DIR / "runcat-usage.json"))
+OUT_FILE = CLAUDE_DIR / "runcat-usage.json"
 COST_CACHE_FILE = CLAUDE_DIR / "runcat-cost-cache.json"
 COST_LOCK_FILE = CLAUDE_DIR / "runcat-cost-cache.lock"
 
@@ -63,20 +66,13 @@ def _clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
-def extract_percentages(payload: dict) -> tuple[float | None, float | None]:
-    """Return (five_hour, seven_day) used-percentage floats, or None if absent."""
-    rate_limits = payload.get("rate_limits") or {}
-    five = (rate_limits.get("five_hour") or {}).get("used_percentage")
-    seven = (rate_limits.get("seven_day") or {}).get("used_percentage")
-    return _as_float(five), _as_float(seven)
-
-
-def extract_resets_at(payload: dict) -> tuple[float | None, float | None]:
-    """Return (five_hour, seven_day) resets_at epoch-second floats, or None if absent."""
-    rate_limits = payload.get("rate_limits") or {}
-    five = (rate_limits.get("five_hour") or {}).get("resets_at")
-    seven = (rate_limits.get("seven_day") or {}).get("resets_at")
-    return _as_float(five), _as_float(seven)
+def _window(payload: dict, key: str) -> tuple[float | None, float | None]:
+    """Return (used_percentage, resets_at) of a rate-limit window; None for each absent value."""
+    limits = payload.get("rate_limits")
+    window = limits.get(key) if isinstance(limits, dict) else None
+    if not isinstance(window, dict):
+        return None, None
+    return _as_float(window.get("used_percentage")), _as_float(window.get("resets_at"))
 
 
 def _metric_row(title: str, pct: float, suffix: str | None = None) -> dict:
@@ -90,17 +86,8 @@ def _metric_row(title: str, pct: float, suffix: str | None = None) -> dict:
     }
 
 
-def format_cost(cost: float | None) -> str | None:
-    """Format a USD cost as ``$1234.56``; None when unavailable."""
-    if cost is None:
-        return None
-    return f"${cost:.2f}"
-
-
-def format_reset_delta(seconds: object) -> str | None:
+def format_reset_delta(seconds: float) -> str | None:
     """Format a positive remaining-seconds value as 34m / 1h23m / 2d4h."""
-    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
-        return None
     total = int(seconds)
     if total <= 0:
         return None
@@ -114,10 +101,8 @@ def format_reset_delta(seconds: object) -> str | None:
     return f"{minutes}m"
 
 
-def format_reset_datetime(resets_at: object, tz: tzinfo | None = None) -> str | None:
+def format_reset_datetime(resets_at: float, tz: tzinfo | None = None) -> str | None:
     """Format an epoch-seconds reset time as ``MM/DD HH:MM`` in tz (local when None)."""
-    if isinstance(resets_at, bool) or not isinstance(resets_at, (int, float)):
-        return None
     try:
         dt = datetime.fromtimestamp(resets_at, tz=timezone.utc).astimezone(tz)
     except (OverflowError, OSError, ValueError):
@@ -125,23 +110,14 @@ def format_reset_datetime(resets_at: object, tz: tzinfo | None = None) -> str | 
     return dt.strftime("%m/%d %H:%M")
 
 
-def _is_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-def _rate_limit_segment(label: str, window: object, now: float) -> str | None:
-    if not isinstance(window, dict):
-        return None
-    pct = window.get("used_percentage")
-    if not _is_number(pct):
+def _rate_limit_segment(
+    label: str, pct: float | None, resets_at: float | None, now: float
+) -> str | None:
+    if pct is None:
         return None
     text = f"{label}: {round(pct)}%"
-    resets_at = window.get("resets_at")
-    if _is_number(resets_at):
-        delta = format_reset_delta(resets_at - now)
-        if delta:
-            text = f"{text} ({delta})"
-    return text
+    delta = format_reset_delta(resets_at - now) if resets_at is not None else None
+    return f"{text} ({delta})" if delta else text
 
 
 def build_statusline(payload: dict, now: float) -> str:
@@ -153,14 +129,14 @@ def build_statusline(payload: dict, now: float) -> str:
         segments.append(f"{ANSI_CYAN}{name}{ANSI_RESET}")
     context = payload.get("context_window")
     ctx_pct = context.get("used_percentage") if isinstance(context, dict) else None
-    if _is_number(ctx_pct):
+    ctx_pct = _as_float(ctx_pct)
+    if ctx_pct is not None:
         segments.append(f"{ANSI_BRIGHT_BLACK}Ctx: {round(ctx_pct)}%{ANSI_RESET}")
-    limits = payload.get("rate_limits")
-    if isinstance(limits, dict):
-        for label, key in (("5h", "five_hour"), ("7d", "seven_day")):
-            segment = _rate_limit_segment(label, limits.get(key), now)
-            if segment:
-                segments.append(segment)
+    for label, key in (("5h", "five_hour"), ("7d", "seven_day")):
+        pct, resets_at = _window(payload, key)
+        segment = _rate_limit_segment(label, pct, resets_at, now)
+        if segment:
+            segments.append(segment)
     if not segments:
         return TITLE
     return " | ".join(segments)
@@ -177,15 +153,17 @@ def build_output(
     """Build the RunCat Neo custom-metrics dict from the usage signals."""
     metrics: list[dict] = []
     if five is not None:
-        suffix = None
-        if _is_number(five_resets_at):
-            suffix = format_reset_delta(five_resets_at - now.timestamp())
+        five_reset = _as_float(five_resets_at)
+        suffix = (
+            format_reset_delta(five_reset - now.timestamp()) if five_reset is not None else None
+        )
         metrics.append(_metric_row("5h", five, suffix))
     if seven is not None:
-        metrics.append(_metric_row("7d", seven, format_reset_datetime(seven_resets_at)))
-    cost_text = format_cost(cost)
-    if cost_text is not None:
-        metrics.append({"title": "Cost", "formattedValue": cost_text})
+        seven_reset = _as_float(seven_resets_at)
+        suffix = format_reset_datetime(seven_reset) if seven_reset is not None else None
+        metrics.append(_metric_row("7d", seven, suffix))
+    if cost is not None:
+        metrics.append({"title": "Cost", "formattedValue": f"${cost:.2f}"})
 
     if five is not None:
         bar = f"{five:.1f}%"
@@ -204,15 +182,14 @@ def build_output(
 
 
 def parse_month_cost(ccusage_data: dict, month: str) -> float | None:
-    """Return totalCost for the ``YYYY-MM`` period, else the latest month's cost."""
+    """Return totalCost for the ``YYYY-MM`` period; None when that month has no entry."""
     monthly = ccusage_data.get("monthly") if isinstance(ccusage_data, dict) else None
-    if not isinstance(monthly, list) or not monthly:
+    if not isinstance(monthly, list):
         return None
     for entry in monthly:
         if isinstance(entry, dict) and entry.get("period") == month:
             return _as_float(entry.get("totalCost"))
-    last = monthly[-1]
-    return _as_float(last.get("totalCost")) if isinstance(last, dict) else None
+    return None
 
 
 def cost_from_cache(
@@ -292,7 +269,7 @@ def _run_ccusage(exe: str) -> object:
                 [exe, *args],
                 capture_output=True,
                 text=True,
-                timeout=120,
+                timeout=CCUSAGE_TIMEOUT_SECONDS,
                 check=False,
             )
         except (OSError, subprocess.SubprocessError):
@@ -343,8 +320,8 @@ def main(argv: list[str]) -> None:
     payload = parse_payload(raw)
     if sys.platform == "darwin":
         with contextlib.suppress(Exception):
-            five, seven = extract_percentages(payload)
-            five_resets_at, seven_resets_at = extract_resets_at(payload)
+            five, five_resets_at = _window(payload, "five_hour")
+            seven, seven_resets_at = _window(payload, "seven_day")
             maybe_spawn_refresh(now)
             cost, _ = cost_from_cache(read_json_file(COST_CACHE_FILE), now, COST_TTL_SECONDS)
             atomic_write_json(

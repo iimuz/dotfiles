@@ -1,4 +1,4 @@
-"""Tests for the RunCat Neo statusLine wrapper (pure logic)."""
+"""Tests for the statusLine script (pure logic)."""
 
 import time
 from collections.abc import Iterator
@@ -106,8 +106,11 @@ class TestParseMonthCost:
     def test_matches_period(self) -> None:
         assert parse_month_cost(self._data(), "2026-07") == 200.5
 
-    def test_falls_back_to_latest(self) -> None:
-        assert parse_month_cost(self._data(), "2026-08") == 200.5
+    def test_cost_is_absent_when_current_month_is_missing(self) -> None:
+        cost = parse_month_cost(self._data(), "2026-08")
+        assert cost is None
+        out = build_output(None, None, cost, NOW)
+        assert out["metrics"] == []
 
     def test_empty(self) -> None:
         assert parse_month_cost({"monthly": []}, "2026-07") is None
