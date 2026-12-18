@@ -89,6 +89,7 @@ assert_untouchables_remain() {
 @test "cleanup_aarch64.sh: no stamp runs weekly cleanup and records success" {
   run_cleanup
   [ "$status" -eq 0 ]
+  grep -qx "docker image prune --force" "$STUB_LOG"
   grep -qx "docker builder prune --all --force" "$STUB_LOG"
   grep -qx "uv cache prune --cache-dir $TEST_HOME/.cache/uv" "$STUB_LOG"
   grep -qx "flock -n -E 75 $TEST_HOME/.cache/uv/.lock true" "$STUB_LOG"
