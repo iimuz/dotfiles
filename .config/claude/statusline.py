@@ -196,9 +196,10 @@ def cost_from_cache(
     cache: object,
     now: datetime,
     ttl_seconds: int,
+    month: str,
 ) -> tuple[float | None, bool]:
-    """Return (cost, is_fresh) from a parsed cache dict."""
-    if not isinstance(cache, dict):
+    """Return (cost, is_fresh) from a parsed cache dict; a cache for another month is absent."""
+    if not isinstance(cache, dict) or cache.get("month") != month:
         return None, False
     cost = _as_float(cache.get("costUsd"))
     updated_at = cache.get("updatedAt")
@@ -236,10 +237,14 @@ def parse_payload(raw: str) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
+def _current_month() -> str:
+    return time.strftime("%Y-%m", time.localtime())
+
+
 def maybe_spawn_refresh(now: datetime) -> None:
     """Spawn a detached cost refresh when the cache is stale and none is running."""
     cache = read_json_file(COST_CACHE_FILE)
-    _, fresh = cost_from_cache(cache, now, COST_TTL_SECONDS)
+    _, fresh = cost_from_cache(cache, now, COST_TTL_SECONDS, _current_month())
     if fresh:
         return
     try:
@@ -291,7 +296,7 @@ def refresh_cost(now: datetime) -> None:
         data = _run_ccusage(exe)
         if not isinstance(data, dict):
             return
-        month = time.strftime("%Y-%m", time.localtime())
+        month = _current_month()
         cost = parse_month_cost(data, month)
         if cost is None:
             return
@@ -323,7 +328,9 @@ def main(argv: list[str]) -> None:
             five, five_resets_at = _window(payload, "five_hour")
             seven, seven_resets_at = _window(payload, "seven_day")
             maybe_spawn_refresh(now)
-            cost, _ = cost_from_cache(read_json_file(COST_CACHE_FILE), now, COST_TTL_SECONDS)
+            cost, _ = cost_from_cache(
+                read_json_file(COST_CACHE_FILE), now, COST_TTL_SECONDS, _current_month()
+            )
             atomic_write_json(
                 OUT_FILE,
                 build_output(five, seven, cost, now, five_resets_at, seven_resets_at),

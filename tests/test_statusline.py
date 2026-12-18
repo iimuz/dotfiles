@@ -121,19 +121,25 @@ class TestParseMonthCost:
 
 class TestCostFromCache:
     def test_fresh(self) -> None:
-        cache = {"costUsd": 12.34, "updatedAt": "2026-07-21T23:55:00Z"}
-        assert cost_from_cache(cache, NOW, 600) == (12.34, True)
+        cache = {"costUsd": 12.34, "month": "2026-07", "updatedAt": "2026-07-21T23:55:00Z"}
+        assert cost_from_cache(cache, NOW, 600, "2026-07") == (12.34, True)
 
     def test_stale(self) -> None:
-        cache = {"costUsd": 12.34, "updatedAt": "2026-07-21T23:00:00Z"}
-        assert cost_from_cache(cache, NOW, 600) == (12.34, False)
+        cache = {"costUsd": 12.34, "month": "2026-07", "updatedAt": "2026-07-21T23:00:00Z"}
+        assert cost_from_cache(cache, NOW, 600, "2026-07") == (12.34, False)
 
     def test_missing(self) -> None:
-        assert cost_from_cache(None, NOW, 600) == (None, False)
+        assert cost_from_cache(None, NOW, 600, "2026-07") == (None, False)
 
     def test_bad_timestamp(self) -> None:
-        cache = {"costUsd": 12.34, "updatedAt": "nonsense"}
-        assert cost_from_cache(cache, NOW, 600) == (12.34, False)
+        cache = {"costUsd": 12.34, "month": "2026-07", "updatedAt": "nonsense"}
+        assert cost_from_cache(cache, NOW, 600, "2026-07") == (12.34, False)
+
+    def test_previous_month_cache_is_absent_and_stale(self) -> None:
+        cache = {"costUsd": 12.34, "month": "2026-07", "updatedAt": "2026-07-21T23:59:00Z"}
+        cost, fresh = cost_from_cache(cache, NOW, 600, "2026-08")
+        assert (cost, fresh) == (None, False)
+        assert build_output(None, None, cost, NOW)["metrics"] == []
 
 
 class TestBuildOutputResetFormats:
