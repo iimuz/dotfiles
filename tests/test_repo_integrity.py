@@ -193,16 +193,17 @@ def test_json_files_parse(json_file: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. Claude Code settings.json script references
+# 4. Claude Code settings.json and plugin hook script references
 # ---------------------------------------------------------------------------
 
 # setup_*.sh が張る link を通して、settings.json の $HOME 配下のパスをリポジトリのパスに読み替える
 _HOME_LINKS = {
     "$HOME/.config/agents/": ".config/agents/",
-    "$HOME/.claude/hooks/": ".config/claude/hooks/",
     "$HOME/.claude/statusline.py": ".config/claude/statusline.py",
 }
 _HOME_PATH_RE = re.compile(r"""\$HOME/[a-zA-Z0-9_./-]+""")
+_PLUGIN_DIR = ".config/claude/marketplace/plugins/dotfiles-hooks"
+_PLUGIN_PATH_RE = re.compile(r"""\$\{CLAUDE_PLUGIN_ROOT\}/([a-zA-Z0-9_./-]+)""")
 
 
 def _settings_commands(settings: dict) -> list[str]:
@@ -218,14 +219,20 @@ def _settings_commands(settings: dict) -> list[str]:
     return commands
 
 
+def _all_commands() -> list[str]:
+    commands = []
+    for path in [".config/claude/settings.json", f"{_PLUGIN_DIR}/hooks/hooks.json"]:
+        settings = json.loads((_REPO_ROOT / path).read_text(encoding="utf-8"))
+        commands += _settings_commands(settings)
+    return commands
+
+
 def _settings_script_references() -> list[str]:
-    settings_path = _REPO_ROOT / ".config/claude/settings.json"
-    settings = json.loads(settings_path.read_text(encoding="utf-8"))
-    return [
-        match
-        for command in _settings_commands(settings)
-        for match in _HOME_PATH_RE.findall(command)
-    ]
+    return [match for command in _all_commands() for match in _HOME_PATH_RE.findall(command)]
+
+
+def _plugin_script_references() -> list[str]:
+    return [match for command in _all_commands() for match in _PLUGIN_PATH_RE.findall(command)]
 
 
 @pytest.mark.parametrize("script", ["setup_mac.sh", "setup_aarch64.sh"])
@@ -239,7 +246,7 @@ def test_setup_creates_home_links(script: str, home_prefix: str, repo_prefix: st
 
 @pytest.mark.parametrize("home_path", _settings_script_references())
 def test_settings_command_references_exist(home_path: str) -> None:
-    """Every ``$HOME/...`` script in settings.json maps to a tracked repository path."""
+    """Every ``$HOME/...`` script in settings.json or the plugin hooks maps to a tracked path."""
     for prefix, repo_prefix in _HOME_LINKS.items():
         if home_path.startswith(prefix):
             repo_path = repo_prefix + home_path[len(prefix) :]
@@ -248,3 +255,10 @@ def test_settings_command_references_exist(home_path: str) -> None:
             )
             return
     pytest.fail(f"{home_path} is not under a path that setup_*.sh links into the repository")
+
+
+@pytest.mark.parametrize("plugin_path", _plugin_script_references())
+def test_plugin_command_references_exist(plugin_path: str) -> None:
+    """Every ``${CLAUDE_PLUGIN_ROOT}/...`` script in the plugin hooks is tracked in the plugin."""
+    repo_path = f"{_PLUGIN_DIR}/{plugin_path}"
+    assert _git_ls_files(repo_path) == [repo_path], f"{repo_path} is not tracked"

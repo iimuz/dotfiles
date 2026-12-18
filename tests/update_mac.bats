@@ -94,6 +94,15 @@ line_of() {
   grep -qx "mise exec -- gh extension upgrade --all @ $repo" "$STUB_LOG.pwd"
 }
 
+@test "update_mac.sh: applies the Claude Code settings in the repository" {
+  write_stamp "$(date +%s)"
+  ln -s stub "$STUB_BIN/claude"
+  repo="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  run_update
+  [ "$status" -eq 0 ]
+  grep -qx "mise run claude:apply @ $repo" "$STUB_LOG.pwd"
+}
+
 @test "update_mac.sh: every-run failure stops the script" {
   write_stamp "$(($(date +%s) - 86400))"
   run_update STUB_FAIL="uv cache prune"

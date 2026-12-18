@@ -33,7 +33,7 @@ exit 0
 STUB
   chmod +x "$STUB_BIN/snap"
 
-  for c in awk rm cat basename; do
+  for c in awk rm cat basename dirname; do
     ln -s "$(command -v "$c")" "$SYS_BIN/$c"
   done
 
@@ -107,4 +107,10 @@ LIST
   grep -qx "playwright-cli install-browser chromium --with-deps" "$STUB_LOG"
   [ "$(line_of 'playwright-cli install-browser')" -lt "$(line_of 'sudo journalctl --vacuum-size=500M$')" ]
   [ "$(line_of 'sudo journalctl --vacuum-size=500M$')" -lt "$(line_of 'snap list --all$')" ]
+}
+
+@test "update_aarch64.sh: applies the Claude Code settings" {
+  run_update
+  [ "$status" -eq 0 ]
+  grep -qx "mise run claude:apply" "$STUB_LOG"
 }

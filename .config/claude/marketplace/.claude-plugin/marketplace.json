@@ -1,0 +1,12 @@
+{
+  "name": "iimuz-dotfiles",
+  "owner": { "name": "iimuz" },
+  "description": "dotfiles が配る Claude Code の plugin の marketplace",
+  "plugins": [
+    {
+      "name": "dotfiles-hooks",
+      "source": "./plugins/dotfiles-hooks",
+      "description": "dotfiles の Claude Code の hook"
+    }
+  ]
+}

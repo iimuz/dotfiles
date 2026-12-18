@@ -5,6 +5,8 @@
 set -eu
 set -o pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+
 sudo apt update
 sudo apt upgrade -y
 sudo apt clean
@@ -34,6 +36,7 @@ fi
 if type claude >/dev/null 2>&1; then
   claude plugin marketplace update cursor-plugins
   claude plugin update pstack@cursor-plugins
+  (cd "$SCRIPT_DIR" && mise run claude:apply)
 fi
 
 if type claude >/dev/null 2>&1 && type playwright-cli >/dev/null 2>&1; then

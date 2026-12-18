@@ -31,6 +31,7 @@ update_tools() {
   if type claude >/dev/null 2>&1; then
     claude plugin marketplace update cursor-plugins
     claude plugin update pstack@cursor-plugins
+    (cd "$SCRIPT_DIR" && mise run claude:apply)
   fi
 }
 

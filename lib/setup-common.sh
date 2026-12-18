@@ -22,19 +22,30 @@ function create_symlink() {
   ln -s "$src" "$dst"
 }
 
-# Create hardlink if link does not exist.
-function create_hardlink() {
+# dotfiles の settings.json が宣言したキーを Claude Code の settings.json に重ね、ほかのキーは残す。
+# Usage: apply_claude_settings <src> <dst>
+# Claude Code は一時ファイルと rename で保存し直すので hard link は切れ、symlink だと sandbox の
+# bubblewrap が起動できないので、実ファイルに書き戻す。src から消したキーは dst に残る。
+# 上書きで端末の値が消えたことに気づけるよう、変わるときは差分を出す。
+function apply_claude_settings() {
   local -r src=$1
   local -r dst=$2
+  local -a inputs=("$src")
+  local tmp
 
-  if [ -e "$dst" ]; then
-    echo "already exist $dst"
-    return 0
+  if [ -s "$dst" ]; then
+    inputs=("$dst" "$src")
   fi
-
-  echo "symlink $src to $dst"
   mkdir -p "$(dirname "$dst")"
-  ln "$src" "$dst"
+  tmp=$(mktemp "$dst.XXXXXX")
+  if ! jq -s 'reduce .[] as $x ({}; . * $x)' "${inputs[@]}" >"$tmp"; then
+    rm "$tmp"
+    return 1
+  fi
+  if [ -e "$dst" ]; then
+    diff -u "$dst" "$tmp" || true
+  fi
+  mv "$tmp" "$dst"
 }
 
 # Copy src to dst only if dst does not exist.

@@ -80,45 +80,6 @@
     "defaultMode": "auto"
   },
   "model": "opus",
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.config/agents/hooks/gh-identity.sh\""
-          },
-          {
-            "type": "command",
-            "command": "\"$HOME/.config/agents/hooks/aws-config.sh\""
-          }
-        ]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.claude/hooks/notify.sh\" notification"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.claude/hooks/notify.sh\" stop"
-          }
-        ]
-      }
-    ]
-  },
   "enableWorkflows": false,
   "statusLine": {
     "type": "command",
@@ -132,7 +93,8 @@
     "pyright-lsp@claude-plugins-official": true,
     "superpowers@claude-plugins-official": true,
     "swift-lsp@claude-plugins-official": true,
-    "pstack@cursor-plugins": true
+    "pstack@cursor-plugins": true,
+    "dotfiles-hooks@iimuz-dotfiles": true
   },
   "extraKnownMarketplaces": {
     "cursor-plugins": {
