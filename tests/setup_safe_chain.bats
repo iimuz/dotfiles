@@ -23,3 +23,21 @@
   run env PATH="$BATS_TEST_TMPDIR/bin:/usr/bin:/bin" HOME="$BATS_TEST_TMPDIR" bash -c ". '$BATS_TEST_DIRNAME/../lib/setup-common.sh'; setup_safe_chain; echo safe-chain >> \$HOME/.zshrc; setup_safe_chain"
   [ "$(cat "$BATS_TEST_TMPDIR/calls")" = "setup --include-python" ]
 }
+
+@test "setup_safe_chain: runs safe-chain through mise when mise provides it" {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\necho "$@" >> "$HOME/calls"\n' >"$BATS_TEST_TMPDIR/bin/mise"
+  chmod +x "$BATS_TEST_TMPDIR/bin/mise"
+  run env PATH="$BATS_TEST_TMPDIR/bin:/usr/bin:/bin" HOME="$BATS_TEST_TMPDIR" bash -c ". '$BATS_TEST_DIRNAME/../lib/setup-common.sh'; setup_safe_chain"
+  [ "$status" -eq 0 ]
+  grep -qx "exec -- safe-chain setup --include-python" "$BATS_TEST_TMPDIR/calls"
+}
+
+@test "setup scripts install mise tools before safe-chain setup" {
+  for f in setup_mac.sh setup_aarch64.sh; do
+    install_line=$(grep -n "^  mise install$" "$BATS_TEST_DIRNAME/../$f" | cut -d: -f1)
+    setup_line=$(grep -n "setup_safe_chain" "$BATS_TEST_DIRNAME/../$f" | cut -d: -f1)
+    [ -n "$install_line" ]
+    [ "$install_line" -lt "$setup_line" ]
+  done
+}

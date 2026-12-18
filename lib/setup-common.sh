@@ -252,8 +252,17 @@ function refuse_linked_worktree() {
 
 # safe-chain がインストール済みで、.zshrc に設定がなければ setup を実行する。
 # setup は .zshrc を書き換えるので、シェルの起動時ではなく setup スクリプトから呼ぶ。
+# setup スクリプトは mise を activate しないので、mise が入れた safe-chain は mise exec で実行する。
 function setup_safe_chain() {
-  if type safe-chain >/dev/null 2>&1 && ! grep -q "safe-chain" "$HOME/.zshrc" 2>/dev/null; then
-    safe-chain setup --include-python
+  local -a cmd
+  if type mise >/dev/null 2>&1 && mise which safe-chain >/dev/null 2>&1; then
+    cmd=(mise exec -- safe-chain)
+  elif type safe-chain >/dev/null 2>&1; then
+    cmd=(safe-chain)
+  else
+    return 0
+  fi
+  if ! grep -q "safe-chain" "$HOME/.zshrc" 2>/dev/null; then
+    "${cmd[@]}" setup --include-python
   fi
 }

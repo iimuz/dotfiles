@@ -106,6 +106,7 @@ if type mise >/dev/null 2>&1; then
   if [ "$(readlink "$HOME/.config/mise/config.toml")" != "$SCRIPT_DIR/.config/mise/config-common.toml" ]; then
     echo "WARNING: ~/.config/mise/config.toml does not link to config-common.toml; remove it and rerun" >&2
   fi
+  mise install
   setup_safe_chain
 fi
 # === neovim
