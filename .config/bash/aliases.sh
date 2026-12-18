@@ -4,12 +4,17 @@
 
 alias ls='ls --color=auto'
 
-# .env を読んでコマンドを実行する。subshell で読むので .env の変数は今のシェルに残らない。
+# 以前は loadenv が alias だった。alias が残ったシェルで読み直すと関数の定義行が展開されて壊れる。
+unalias loadenv 2>/dev/null
+
+# .env があれば読んでからコマンドを実行する。subshell で読むので .env の変数は今のシェルに残らない。
 loadenv() {
   (
-    set -a
-    . ./.env || exit
-    set +a
+    if [ -f ./.env ]; then
+      set -a
+      . ./.env || exit
+      set +a
+    fi
     "$@"
   )
 }

@@ -18,3 +18,27 @@ ALIASES="$BATS_TEST_DIRNAME/../.config/bash/aliases.sh"
   run bash -c ". '$ALIASES'; loadenv true; printf %s \"\${LOADENV_LEAK-unset}\""
   [ "$output" = "unset" ]
 }
+
+@test "loadenv: re-sourcing over the old loadenv alias defines the function" {
+  cd "$BATS_TEST_TMPDIR"
+  printf '%s\n' 'A=1' >.env
+  run bash -c "shopt -s expand_aliases; alias loadenv='env \$(cat .env | xargs)'; . '$ALIASES'; loadenv sh -c 'printf %s \"\$A\"'"
+  [ "$status" -eq 0 ]
+  [ "$output" = "1" ]
+}
+
+@test "loadenv: re-sourcing over the old loadenv alias works in zsh" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  cd "$BATS_TEST_TMPDIR"
+  printf '%s\n' 'A=1' >.env
+  run zsh -c "alias loadenv='env \$(cat .env | xargs)'; . '$ALIASES'; loadenv sh -c 'printf %s \"\$A\"'"
+  [ "$status" -eq 0 ]
+  [ "$output" = "1" ]
+}
+
+@test "loadenv: runs the command when .env does not exist" {
+  cd "$BATS_TEST_TMPDIR"
+  run bash -c ". '$ALIASES'; loadenv printf ok"
+  [ "$status" -eq 0 ]
+  [ "$output" = "ok" ]
+}
