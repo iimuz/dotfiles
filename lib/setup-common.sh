@@ -249,3 +249,11 @@ function refuse_linked_worktree() {
   echo "primary checkout: ${common_dir%/*}" >&2
   return 1
 }
+
+# safe-chain がインストール済みで、.zshrc に設定がなければ setup を実行する。
+# setup は .zshrc を書き換えるので、シェルの起動時ではなく setup スクリプトから呼ぶ。
+function setup_safe_chain() {
+  if type safe-chain >/dev/null 2>&1 && ! grep -q "safe-chain" "$HOME/.zshrc" 2>/dev/null; then
+    safe-chain setup --include-python
+  fi
+}
