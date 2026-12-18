@@ -34,7 +34,6 @@ if [ -n "$ZSH_VERSION" ]; then . "$_DOTFILES_CONFIG_DIR/zsh/zsh-settings.sh"; fi
 . "$_DOTFILES_CONFIG_DIR/claude/claude.sh"
 . "$_DOTFILES_CONFIG_DIR/codex/codex.sh"
 . "$_DOTFILES_CONFIG_DIR/fzf/fzf.bash"
-. "$_DOTFILES_CONFIG_DIR/git/settings.sh"
 . "$_DOTFILES_CONFIG_DIR/gnome-keyring/gnome-keyring-settings.sh"
 . "$_DOTFILES_CONFIG_DIR/gnupg/gpg-settings.sh"
 . "$_DOTFILES_CONFIG_DIR/ssh/ssh-settings.sh"
@@ -48,13 +47,9 @@ if [ -n "$ZSH_VERSION" ]; then . "$_DOTFILES_CONFIG_DIR/zsh/zsh-settings.sh"; fi
 # go lang
 . "$_DOTFILES_CONFIG_DIR/go/go-settings.sh"
 # nodejs
-. "$_DOTFILES_CONFIG_DIR/node/nvm-settings.sh"
 . "$_DOTFILES_CONFIG_DIR/node/npm.sh"
 . "$_DOTFILES_CONFIG_DIR/node/pnpm-settings.sh"
 # python
-. "$_DOTFILES_CONFIG_DIR/python/pipx-settings.sh"
-. "$_DOTFILES_CONFIG_DIR/python/pyenv-settings.sh"
-. "$_DOTFILES_CONFIG_DIR/python/poetry-settings.sh"
 # ruby
 . "$_DOTFILES_CONFIG_DIR/ruby/ruby-settings.sh"
 
