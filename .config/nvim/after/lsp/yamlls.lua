@@ -6,21 +6,11 @@
 return {
 	settings = {
 		yaml = {
-			-- バリデーション、補完、ホバー情報を有効化
-			validate = true,
-			completion = true,
-			hover = true,
-
 			-- フォーマット設定は Conform で行うので無効化
 			format = {
 				enable = false,
 			},
 
-			-- SchemaStoreから自動でスキーマを取得
-			schemaStore = {
-				enable = true,
-				url = "https://www.schemastore.org/api/json/catalog.json",
-			},
 			-- 個別スキーマ指定
 			schemas = {
 				-- Docker Compose
