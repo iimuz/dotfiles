@@ -14,6 +14,7 @@ alias ffghq='cd $(find ${SOURCE_ROOT:-$HOME/src} -follow  -maxdepth ${FFGHQ_MAXD
 
 # using ripgrep combined with preview
 # find-in-file - usage: fif <searchTerm>
+# -e keeps a term starting with a dash (e.g. --help) from being read as an option.
 # The term goes to the preview through the environment so that quotes in it cannot break the preview command.
 # Ref: https://github.com/junegunn/fzf/wiki/examples#searching-file-contents
 fif() {
@@ -21,7 +22,7 @@ fif() {
     echo "Need a string to search for!"
     return 1
   fi
-  rg --files-with-matches -i --no-messages "$1" | FIF_TERM="$1" fzf --preview 'rg --ignore-case --pretty --context 10 "$FIF_TERM" {}'
+  rg --files-with-matches -i --no-messages -e "$1" | FIF_TERM="$1" fzf --preview 'rg --ignore-case --pretty --context 10 -e "$FIF_TERM" {}'
 }
 
 # find in file with hidden files.
@@ -31,7 +32,7 @@ fifh() {
     echo "Need a string to search for!"
     return 1
   fi
-  rg --hidden --files-with-matches -i --no-messages "$1" | FIF_TERM="$1" fzf --preview 'rg --ignore-case --pretty --context 10 "$FIF_TERM" {}'
+  rg --hidden --files-with-matches -i --no-messages -e "$1" | FIF_TERM="$1" fzf --preview 'rg --ignore-case --pretty --context 10 -e "$FIF_TERM" {}'
 }
 
 # Open the selected file with the default editor
