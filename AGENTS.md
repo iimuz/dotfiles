@@ -36,12 +36,9 @@ Languages: Bash, Zsh, Lua, Python (statusline.py, gh-ops scripts, tests), TOML. 
     - Do not add `hooks` to `settings.json`: Orca writes its hooks there. Hooks live in the
       `dotfiles-hooks` plugin under `marketplace/`, which `setup_mac.sh` and `setup_aarch64.sh` register
   - Other tool configs follow the same one-directory-per-tool pattern
-- `.claude/`: Claude Code runtime directory (settings.json)
 - `mise.toml`: Tool versions and inline task definitions
-  - Repositories under the personal account resolve `GH_CONFIG_DIR` so the bot switch by
-    `.config/agents/hooks/gh-identity.sh` also reaches `mise exec -- gh` (see `mise.toml`).
-    A machine whose personal gh config directory is not gh's default writes `GH_CONFIG_DIR`
-    in each repository's `.env`
+  - A machine whose personal gh config directory is not gh's default writes `GH_CONFIG_DIR`
+    in each repository's `.env` (see `GH_CONFIG_DIR` in `mise.toml`)
 - `docs/`: Design documents and ADRs
 - `lib/`: Shared shell libraries sourced by setup scripts (e.g. `setup-common.sh`)
 - `tests/`: Test suites, run via `mise run test`

@@ -37,12 +37,12 @@ Linux の setup では playwright 管理の chromium を新規に導入するた
 mise が必要です。
 
 ```bash
+mise install
 mise run setup
 ```
 
-通常のチェックアウトでは `lefthook install` で git hook を入れます。
-git worktree では何もしません。
-ツールは `setup_*.sh` が入れます。
+`mise install` は `mise.toml` に書いた開発ツール (lint、format、test に使うもの) を入れます。
+`mise run setup` は、通常のチェックアウトでは `lefthook install` で git hook を入れ、git worktree では何もしません。
 
 ### コマンド
 
@@ -52,6 +52,8 @@ git worktree では何もしません。
 
 ### コミット時の自動実行
 
-コミット時に lefthook が、ステージしたファイルに対して format、lint、test を実行します。
+コミット時に lefthook が、ステージしたファイルに対して format と lint を実行します。
+Python、Bats、シェルのファイルをステージしたときは、`mise run test` で全テストも実行します。
+Markdown などそれ以外のファイルだけのコミットではテストを省きます。
 整形はファイルを書き換えて再ステージし、lint と test が失敗するとコミットを止めます。
 対象のジョブは `lefthook.yml` を見てください。
