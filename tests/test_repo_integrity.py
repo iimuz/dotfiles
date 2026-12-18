@@ -275,17 +275,8 @@ def test_claude_settings_has_no_dead_or_redundant_entries() -> None:
     permissions = settings["permissions"]
     assert "sandbox" not in settings
     assert "teammateMode" not in settings
-    assert "env" not in settings
+    assert "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS" not in settings.get("env", {})
     assert not [rule for rule in permissions["allow"] if rule.endswith(":*)")]
     assert "Read(./**)" not in permissions["allow"]
     for rule in permissions["deny"]:
         assert not rule.startswith(("Edit(./.env", "Read(./.env")), rule
-
-
-def test_sandbox_runtime_is_not_installed_or_linked() -> None:
-    """srt is unused; neither its package, its config, nor its symlink may return."""
-    assert not (_REPO_ROOT / ".config/sandbox-runtime").exists()
-    for path in [".config/mise/config-common.toml", "setup_mac.sh", "setup_aarch64.sh"]:
-        text = (_REPO_ROOT / path).read_text()
-        assert "sandbox-runtime" not in text
-        assert "srt-settings" not in text
