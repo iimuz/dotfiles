@@ -154,6 +154,8 @@ assert_untouched_survive() {
   [ "$status" -eq 0 ]
   assert_weekly_ran
   assert_untouched_survive
+  grep -q "^npm cache verify --cache $TEST_HOME/.cache/npm-arm64 " "$STUB_LOG"
+  grep -q "^npm cache verify --cache $TEST_HOME/.npm " "$STUB_LOG"
   [[ "$(cat "$STAMP")" =~ ^[0-9]+$ ]]
 }
 

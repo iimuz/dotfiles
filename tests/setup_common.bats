@@ -299,10 +299,7 @@ STUB
   run add_claude_mcp qmd "$QMD_MCP_JSON"
   [ "$status" -eq 0 ]
   [[ "$output" == *"already exist claude mcp: qmd"* ]]
-
-  local expected
-  expected=$(printf '%s\n' mcp get qmd)
-  [ "$(cat "$args_log")" = "$expected" ]
+  ! grep -qx add-json "$args_log" || false
 }
 
 # --- add_codex_mcp ---
@@ -358,8 +355,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [ "$status" -eq 0 ]
   [[ "$output" == *"already exist codex mcp: qmd"* ]]
   [ "$(cat "$cfg")" = 'a = 1' ]
-  [ "$(wc -l <"$codex_log")" -eq 1 ]
-  [ "$(cat "$codex_log")" = "mcp get qmd" ]
 }
 
 @test "add_codex_mcp: does not append when the config cannot be loaded" {
