@@ -42,3 +42,23 @@ ALIASES="$BATS_TEST_DIRNAME/../.config/bash/aliases.sh"
   [ "$status" -eq 0 ]
   [ "$output" = "ok" ]
 }
+
+@test "loadenv: sourcing without the old alias keeps going under errexit in bash" {
+  run bash -ec ". '$ALIASES'; type loadenv >/dev/null; printf reached"
+  [ "$status" -eq 0 ]
+  [ "$output" = "reached" ]
+}
+
+@test "loadenv: sourcing without the old alias keeps going under errexit in zsh" {
+  command -v zsh >/dev/null || skip "zsh is not installed"
+  run zsh -fec ". '$ALIASES'; whence -w loadenv >/dev/null; printf reached"
+  [ "$status" -eq 0 ]
+  [ "$output" = "reached" ]
+}
+
+@test "loadenv: passes leading variable assignments to the command" {
+  cd "$BATS_TEST_TMPDIR"
+  run bash -c ". '$ALIASES'; loadenv MODE=test printenv MODE"
+  [ "$status" -eq 0 ]
+  [ "$output" = "test" ]
+}
