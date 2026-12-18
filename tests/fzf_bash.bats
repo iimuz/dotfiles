@@ -27,3 +27,13 @@ STUB
   run zsh -fc ". '$FZF_BASH'; printf %s \"\$FZF_INIT_SHELL\""
   [ "$output" = "zsh" ]
 }
+
+@test "fzf.bash: skips the integration when fzf lacks the shell option" {
+  cat >"$BATS_TEST_TMPDIR/bin/fzf" <<'STUB'
+#!/bin/sh
+echo "unknown option: $1" >&2
+exit 2
+STUB
+  run bash -c ". '$FZF_BASH' 2>&1; printf 'status=%s' \"\$?\""
+  [ "$output" = "status=0" ]
+}
