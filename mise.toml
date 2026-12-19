@@ -129,29 +129,24 @@ arg "[files]" var=#true
 run = '''
 if [ -n "${usage_files:-}" ]; then
   eval "set -- $usage_files"
-else
-  files=$({
-    # -z でないと " や \ を含むパスは core.quotePath=false でも引用されて出てくる
-    git ls-files -z -co --exclude-standard '*.sh' '*.bash' '*.bats' | tr '\0' '\n'
-    # 拡張子の無い bash / sh のスクリプトは shebang で拾う。.bashrc のように先頭のドットは拡張子とみなさない
-    git ls-files -z -co --exclude-standard | tr '\0' '\n' | grep -Ev '(^|/)[^/]+\.[^/]+$' |
-      while IFS= read -r f; do
-        [ -f "$f" ] && head -n 1 "$f" | grep -Eq '^#!.*[[:space:]/](ba)?sh([[:space:]]|$)' && printf '%s\n' "$f"
-      done
-  } | while IFS= read -r f; do
-    # 削除をステージする前の追跡済みファイルも一覧に残るので、作業ツリーにあるものに絞る
-    if [ -f "$f" ]; then printf '%s\n' "$f"; fi
-  done | sort -u)
-  # 空白を含むパスも 1 ファイル 1 引数で渡すため、改行だけで分割し glob も展開しない
-  set -f
-  IFS='
-'
-  set -- $files
-  unset IFS
-  set +f
+  exec shellcheck -- "$@"
 fi
-if [ "$#" -eq 0 ]; then exit 0; fi
-shellcheck -- "$@"
+# 改行や " を含むパスも元の名前のまま 1 ファイル 1 引数で渡すため、shellcheck まで NUL 区切りを保つ
+{
+  git ls-files -z -co --exclude-standard '*.sh' '*.bash' '*.bats'
+  # 拡張子の無い bash / sh のスクリプトは shebang で拾う。.bashrc のように先頭のドットは拡張子とみなさない
+  git ls-files -z -co --exclude-standard | xargs -0 sh -c '
+    for f; do
+      case "${f##*/}" in ?*.?*) continue ;; esac
+      if [ -f "$f" ] && head -n 1 "$f" | grep -Eq "^#!.*[[:space:]/](ba)?sh([[:space:]]|$)"; then
+        printf "%s\0" "$f"
+      fi
+    done' sh
+} |
+  # 削除をステージする前の追跡済みファイルも一覧に残るので、作業ツリーにあるものに絞る
+  xargs -0 sh -c 'for f; do if [ -f "$f" ]; then printf "%s\0" "$f"; fi; done' sh |
+  sort -zu |
+  xargs -0 -r shellcheck --
 '''
 
 [tasks."lint:md"]

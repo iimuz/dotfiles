@@ -46,6 +46,15 @@ lint() {
   [[ "$stderr$output" == *'demo"case.bats'*SC2086* ]]
 }
 
+@test "lint:sh: keeps a file name with a newline as one path" {
+  printf 'plain text\n' >README.md
+  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  echo $1\n}\n' >"$(printf 'README.md\nscript.bats')"
+  lint
+  [ "$status" -ne 0 ]
+  [[ "$stderr$output" == *SC2086* ]]
+  [[ "$stderr$output" != *SC2148* ]]
+}
+
 @test "lint:sh: picks up a shebang that separates env and bash with a tab" {
   printf '#!/usr/bin/env\tbash\necho $1\n' >script
   lint
