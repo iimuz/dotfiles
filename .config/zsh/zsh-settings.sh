@@ -2,7 +2,7 @@
 #
 # zshの設定
 
-# Gurad if shell does not zsh.
+# Guard if shell does not zsh.
 if [ -z "$ZSH_VERSION" ]; then return 0; fi
 
 # === コマンド履歴

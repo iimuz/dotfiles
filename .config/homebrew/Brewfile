@@ -1,10 +1,4 @@
-#tap "homebrew/bundle"
-
-# === application management
-# cask "appcleaner"
-
 # === communication tools
-# cask "brave-browser"
 cask "firefox"
 cask "google-chrome"
 cask "slack"
@@ -16,8 +10,6 @@ cask "raycast"  # 検索 + rectangle
 cask "rancher"  # dockerd
 
 # === fonts
-# cask "font-cica"
-# cask "font-hack-nerd-font"
 cask "font-hackgen-nerd"
 
 # === git
@@ -41,10 +33,8 @@ brew "bash"
 cask "android-studio"
 brew "mise"
 cask "obsidian"
-# cask "visual-studio-code"
 
 # === recording
-# brew "ffmpeg"
 cask "obs"
 
 # === terminal
