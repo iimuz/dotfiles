@@ -195,6 +195,19 @@ def parse_month_cost(ccusage_data: dict, month: str) -> float | None:
     return None
 
 
+def next_cost_cache(ccusage_data: object, month: str, now: datetime) -> dict | None:
+    """Return the cost cache to save from a ccusage result; None keeps the saved cache."""
+    if not isinstance(ccusage_data, dict) or not isinstance(ccusage_data.get("monthly"), list):
+        return None
+    # A month with no entry yet is cached as null so the TTL throttles reruns.
+    return {
+        "costUsd": parse_month_cost(ccusage_data, month),
+        "month": month,
+        "version": COST_CACHE_VERSION,
+        "updatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
 def cost_from_cache(
     cache: object,
     now: datetime,
@@ -300,21 +313,9 @@ def refresh_cost(now: datetime) -> None:
         exe = shutil.which("ccusage")
         if not exe:
             return
-        data = _run_ccusage(exe)
-        if not isinstance(data, dict) or not isinstance(data.get("monthly"), list):
-            return
-        month = _current_month()
-        # A month with no entry yet is cached as null so the TTL throttles reruns.
-        cost = parse_month_cost(data, month)
-        atomic_write_json(
-            COST_CACHE_FILE,
-            {
-                "costUsd": cost,
-                "month": month,
-                "version": COST_CACHE_VERSION,
-                "updatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            },
-        )
+        cache = next_cost_cache(_run_ccusage(exe), _current_month(), now)
+        if cache is not None:
+            atomic_write_json(COST_CACHE_FILE, cache)
     finally:
         with contextlib.suppress(OSError):
             COST_LOCK_FILE.unlink()

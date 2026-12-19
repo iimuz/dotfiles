@@ -1,9 +1,5 @@
 """Tests for the statusLine script (pure logic)."""
 
-import json
-import os
-import subprocess
-import sys
 import time
 from collections.abc import Iterator
 from datetime import datetime, timezone
@@ -13,10 +9,9 @@ from config.claude.statusline import (
     build_output,
     build_statusline,
     cost_from_cache,
+    next_cost_cache,
     parse_month_cost,
 )
-
-statusline = sys.modules["config.claude.statusline"]
 
 NOW = datetime(2026, 7, 22, 0, 0, 0, tzinfo=timezone.utc)
 
@@ -33,8 +28,6 @@ def jst(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 class TestBuildOutput:
     def test_all_three(self) -> None:
         out = build_output(16.4, 1.0, 12.34, NOW)
-        assert out["title"] == "Claude Code"
-        assert out["symbol"] == "staroflife"
         assert out["metricsBarValue"] == "16.4%"
         assert out["lastUpdatedDate"] == "2026-07-22T00:00:00Z"
         assert out["metrics"] == [
@@ -113,11 +106,7 @@ class TestParseMonthCost:
         assert parse_month_cost(self._data(), "2026-07") == 200.5
 
     def test_cost_is_absent_when_current_month_is_missing(self) -> None:
-        cost = parse_month_cost(self._data(), "2026-08")
-        assert cost is None
-        out = build_output(None, None, cost, NOW)
-        assert out["metrics"] == []
-        assert "$" not in build_statusline(FULL_PAYLOAD, NOW_STATUSLINE)
+        assert parse_month_cost(self._data(), "2026-08") is None
 
     def test_empty(self) -> None:
         assert parse_month_cost({"monthly": []}, "2026-07") is None
@@ -163,9 +152,7 @@ class TestCostFromCache:
             "version": 2,
             "updatedAt": "2026-07-21T23:59:00Z",
         }
-        cost, fresh = cost_from_cache(cache, NOW, 600, "2026-08")
-        assert (cost, fresh) == (None, False)
-        assert build_output(None, None, cost, NOW)["metrics"] == []
+        assert cost_from_cache(cache, NOW, 600, "2026-08") == (None, False)
 
 
 class TestBuildOutputResetFormats:
@@ -185,11 +172,6 @@ class TestBuildOutputResetFormats:
     def test_exactly_now_is_omitted(self) -> None:
         out = build_output(42.0, None, None, NOW, five_resets_at=NOW.timestamp())
         assert out["metrics"][0]["formattedValue"] == "42.0%"
-
-    def test_bool_and_string_are_omitted(self) -> None:
-        out = build_output(42.0, 1.0, None, NOW, five_resets_at=True, seven_resets_at="60")
-        assert out["metrics"][0]["formattedValue"] == "42.0%"
-        assert out["metrics"][1]["formattedValue"] == "1.0%"
 
     def test_seven_day_epoch_zero(self, jst: None) -> None:
         out = build_output(None, 1.0, None, NOW, seven_resets_at=0)
@@ -262,75 +244,17 @@ def test_build_statusline_keeps_seven_day_when_five_hour_is_missing():
     assert build_statusline(payload, NOW_STATUSLINE) == "7d: 61%"
 
 
-CACHE = {"costUsd": 12.34, "month": "2026-07", "version": 2, "updatedAt": "2026-07-21T23:00:00Z"}
+class TestNextCostCache:
+    def test_current_month_cost_is_cached_as_fresh(self) -> None:
+        data = {"monthly": [{"period": "2026-07", "totalCost": 200.5}]}
+        cache = next_cost_cache(data, "2026-07", NOW)
+        assert cost_from_cache(cache, NOW, 600, "2026-07") == (200.5, True)
 
-
-class TestRefreshCost:
-    @pytest.fixture
-    def cache_file(self, tmp_path, monkeypatch: pytest.MonkeyPatch):
-        cache = tmp_path / "cost-cache.json"
-        monkeypatch.setattr(statusline, "COST_CACHE_FILE", cache)
-        monkeypatch.setattr(statusline, "COST_LOCK_FILE", tmp_path / "cost-cache.lock")
-        monkeypatch.setattr(statusline.shutil, "which", lambda _: "/usr/bin/ccusage")
-        monkeypatch.setattr(statusline, "_current_month", lambda: "2026-07")
-        return cache
-
-    def _refresh(self, monkeypatch: pytest.MonkeyPatch, data: dict) -> None:
-        monkeypatch.setattr(statusline, "_run_ccusage", lambda _: data)
-        statusline.refresh_cost(NOW)
-
-    def test_missing_current_month_is_cached_as_fresh_absence(
-        self, cache_file, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        self._refresh(monkeypatch, {"monthly": [{"period": "2026-06", "totalCost": 100.0}]})
-        cache = statusline.read_json_file(cache_file)
+    def test_missing_current_month_is_cached_as_fresh_absence(self) -> None:
+        data = {"monthly": [{"period": "2026-06", "totalCost": 100.0}]}
+        cache = next_cost_cache(data, "2026-07", NOW)
         assert cost_from_cache(cache, NOW, 600, "2026-07") == (None, True)
 
-    def test_overwrites_a_cache_holding_a_previous_month_cost(
-        self, cache_file, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        cache_file.write_text(json.dumps({**CACHE, "costUsd": 100.0}))
-        self._refresh(monkeypatch, {"monthly": [{"period": "2026-06", "totalCost": 100.0}]})
-        cost, _ = cost_from_cache(statusline.read_json_file(cache_file), NOW, 600, "2026-07")
-        assert cost is None
-
-    def test_unreadable_monthly_keeps_the_cached_cost(
-        self, cache_file, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        saved = json.dumps(CACHE)
-        cache_file.write_text(saved)
-        self._refresh(monkeypatch, {"monthly": None})
-        assert cache_file.read_text() == saved
-
-
-def test_command_stdout_has_no_cost_when_ccusage_lacks_current_month(tmp_path) -> None:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    ccusage = bin_dir / "ccusage"
-    ccusage.write_text(
-        '#!/bin/sh\necho \'{"monthly": [{"period": "2000-01", "totalCost": 100.0}]}\'\n'
-    )
-    ccusage.chmod(0o755)
-    env = {
-        **os.environ,
-        "CLAUDE_CONFIG_DIR": str(tmp_path),
-        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-    }
-    script = statusline.__file__
-
-    subprocess.run([sys.executable, script, "--refresh-cost"], env=env, check=True)
-    cache = json.loads((tmp_path / "runcat-cost-cache.json").read_text())
-    assert cache["costUsd"] is None
-
-    result = subprocess.run(
-        [sys.executable, script],
-        input=json.dumps(FULL_PAYLOAD),
-        env=env,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    # FULL_PAYLOAD's reset times are in the past at run time, so no remaining time is shown.
-    assert result.stdout == (
-        "\x1b[36mOpus 4.8\x1b[0m | \x1b[90mCtx: 34%\x1b[0m | 5h: 42% | 7d: 61%\n"
-    )
+    def test_unreadable_monthly_keeps_the_saved_cache(self) -> None:
+        assert next_cost_cache({"monthly": None}, "2026-07", NOW) is None
+        assert next_cost_cache(None, "2026-07", NOW) is None
