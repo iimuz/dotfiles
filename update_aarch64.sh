@@ -2,9 +2,6 @@
 #
 # Linux (aarch64) のパッケージとツールを更新し、不要なファイルを掃除する。
 
-set -eu
-set -o pipefail
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
 # 無効な snap の判定は Notes 列だけで行う。名前に disabled を含む snap を消さないため。
@@ -14,6 +11,10 @@ list_disabled_snaps() {
 
 # テストが source して list_disabled_snaps だけを呼べるよう、ここから先の更新は直接実行したときだけ動かす。
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+
+# source した側のシェルにオプションを残さないよう、ガードの後で設定する。
+set -eu
+set -o pipefail
 
 # mise は今のディレクトリの mise.toml からツールを解決する。
 # 呼び出し元に未インストールのバージョンを固定したものや未信頼のものがあると、更新が止まるため。
