@@ -10,12 +10,13 @@
   autocrlf = input
 
 [credential "https://github.com"]
+  # The empty helper clears helpers inherited from the system config.
   helper =
-  helper = !credential-gh-helper
+  helper = !gh auth git-credential
 
 [credential "https://gist.github.com"]
   helper =
-  helper = !credential-gh-helper
+  helper = !gh auth git-credential
 
 [delta]
   line-numbers = true

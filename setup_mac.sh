@@ -88,7 +88,6 @@ fi
 if type git >/dev/null 2>&1; then
   create_symlink "$SCRIPT_DIR/.gitconfig" "$HOME/.gitconfig"
   create_symlink "$SCRIPT_DIR/.config/git/ignore" "$HOME/.config/git/ignore"
-  create_symlink "$SCRIPT_DIR/.config/git/credential-gh-helper" "$HOME/.local/bin/credential-gh-helper"
 fi
 # === ghostty
 create_symlink "$SCRIPT_DIR/.config/ghostty/config" "$HOME/.config/ghostty/config"
