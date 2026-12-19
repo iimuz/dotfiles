@@ -23,6 +23,10 @@ STUB
   mkdir -p "$WORK"
   export STUB_BOT_DIR="$WORK"
   source "$CODEX_SH"
+  codex() {
+    echo "inside=${GH_CONFIG_DIR:-}/${AWS_ACCESS_KEY_ID-unset}/${AWS_CONFIG_FILE:+set}"
+    printf 'arg=<%s>\n' "$@"
+  }
 }
 
 replace_hook() {
@@ -31,21 +35,8 @@ replace_hook() {
   chmod +x "$HOOKS/$1"
 }
 
-# run は subshell で動くので、呼び出し元のシェルに残る値は同じ subshell の中で agent-codex の後に見る。
-probe() {
-  export GH_CONFIG_DIR=human AWS_ACCESS_KEY_ID=dummy
-  unset AWS_CONFIG_FILE
-  codex() {
-    echo "inside=${GH_CONFIG_DIR:-}/${AWS_ACCESS_KEY_ID-unset}/${AWS_CONFIG_FILE:+set}"
-    printf 'arg=<%s>\n' "$@"
-  }
-  agent-codex "$@" || return
-  echo "after=${GH_CONFIG_DIR:-}/${AWS_ACCESS_KEY_ID-unset}/${AWS_CONFIG_FILE:+set}"
-}
-
 assert_codex_not_started() {
-  cd "$BATS_TEST_TMPDIR"
-  run probe -C "$WORK" hello
+  run agent-codex -C "$WORK" hello
   [ "$status" -ne 0 ]
   [[ "$output" != *"inside="* ]]
 }
@@ -73,15 +64,21 @@ assert_codex_not_started() {
   [ "$output" = chosen ]
 }
 
+# bats はテストごとに別のプロセスで動くので、run を使わずに直接呼び、呼び出し元のシェルに残る値をそのまま見る。
 @test "agent-codex: runs codex with the hooks applied only inside and the arguments unchanged" {
+  export GH_CONFIG_DIR=human AWS_ACCESS_KEY_ID=dummy
+  unset AWS_CONFIG_FILE
   cd "$BATS_TEST_TMPDIR"
-  run probe -C "$WORK" "do it" ""
-  [ "$status" -eq 0 ]
-  [ "$output" = "$(
+
+  agent-codex -C "$WORK" "do it" "" >"$BATS_TEST_TMPDIR/out"
+
+  [ "$(cat "$BATS_TEST_TMPDIR/out")" = "$(
     echo "inside=bot/unset/set"
     printf 'arg=<%s>\n' -C "$WORK" "do it" ""
-    echo "after=human/dummy/"
   )" ]
+  [ "$GH_CONFIG_DIR" = human ]
+  [ "$AWS_ACCESS_KEY_ID" = dummy ]
+  [ -z "${AWS_CONFIG_FILE+set}" ]
 }
 
 @test "agent-codex: does not start codex when gh-identity.sh fails" {
