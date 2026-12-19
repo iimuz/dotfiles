@@ -672,3 +672,20 @@ make_primary_and_worktree() {
   done
   [ "$count" -ge 3 ]
 }
+
+# --- has_safe_chain_init ---
+
+@test "has_safe_chain_init: finds the init line that safe-chain setup writes" {
+  printf '%s\n' 'source ~/.safe-chain/scripts/init-posix.sh # Safe-chain Zsh initialization script' >"$BATS_TEST_TMPDIR/zshrc"
+  has_safe_chain_init "$BATS_TEST_TMPDIR/zshrc"
+}
+
+@test "has_safe_chain_init: rejects a missing file, a commented-out init line, and a PATH-only line" {
+  run has_safe_chain_init "$BATS_TEST_TMPDIR/missing"
+  [ "$status" -ne 0 ]
+  for line in '# source ~/.safe-chain/scripts/init-posix.sh' 'export PATH="$HOME/.safe-chain/bin:$PATH"'; do
+    printf '%s\n' "$line" >"$BATS_TEST_TMPDIR/zshrc"
+    run has_safe_chain_init "$BATS_TEST_TMPDIR/zshrc"
+    [ "$status" -ne 0 ]
+  done
+}

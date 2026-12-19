@@ -250,20 +250,16 @@ function refuse_linked_worktree() {
   return 1
 }
 
-# safe-chain がインストール済みで、.zshrc に設定がなければ setup を実行する。
-# setup は .zshrc を書き換えるので、シェルの起動時ではなく setup スクリプトから呼ぶ。
-# setup スクリプトは mise を activate しないので、mise が入れた safe-chain は mise exec で実行する。
+# safe-chain の setup が書く初期化スクリプトの source 行が、引数のファイルにあるかを返す。
+# コメントアウトした行と、PATH だけを足す行は設定済みと見なさない
+function has_safe_chain_init() {
+  grep -qE '^[^#]*safe-chain/scripts/' "$1" 2>/dev/null
+}
+
+# safe-chain の setup は .zshrc を書き換えるので、シェルの起動時ではなく setup スクリプトから呼ぶ。
+# safe-chain は mise が入れ、setup スクリプトは mise を activate しないので mise exec で実行する。
+# -C は、呼び出し元のディレクトリにある未信頼の mise.toml を読ませないために付ける
 function setup_safe_chain() {
-  local -a cmd
-  if type mise >/dev/null 2>&1 && mise which safe-chain >/dev/null 2>&1; then
-    cmd=(mise exec -- safe-chain)
-  elif type safe-chain >/dev/null 2>&1; then
-    cmd=(safe-chain)
-  else
-    return 0
-  fi
-  # setup が書く初期化スクリプトの source 行だけを設定済みと見なす。コメントアウトした行と PATH だけを足す行は除く
-  if ! grep -qE '^[^#]*safe-chain/scripts/' "$HOME/.zshrc" 2>/dev/null; then
-    "${cmd[@]}" setup --include-python
-  fi
+  if has_safe_chain_init "$HOME/.zshrc"; then return 0; fi
+  mise -C "$HOME" exec -- safe-chain setup --include-python
 }
