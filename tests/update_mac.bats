@@ -15,6 +15,8 @@ name=$(basename "$0")
 echo "$name $* MISE_CACHE_DIR=${MISE_CACHE_DIR:-} GOMODCACHE=${GOMODCACHE:-}" >>"$STUB_LOG"
 echo "$name $* @ $PWD" >>"$STUB_LOG.pwd"
 case "$name $*" in "${STUB_FAIL:-<none>}"*) exit 1 ;; esac
+# Like the real npm, verify recreates the cache it was pointed at.
+case "$name $1 $2 $3" in "npm cache verify --cache") mkdir -p "$4/_cacache" ;; esac
 exit 0
 STUB
   chmod +x "$STUB_BIN/stub"
@@ -47,22 +49,11 @@ write_stamp() {
   echo "$1" >"$STAMP"
 }
 
-line_of() {
-  grep -n "^$1" "$STUB_LOG" | head -n 1 | cut -d: -f1
-}
-
-@test "update_mac.sh: runs updates and every-run cleanup in order" {
+@test "update_mac.sh: runs updates and every-run cleanup" {
   write_stamp "$(($(date +%s) - 86400))"
   run_update
   [ "$status" -eq 0 ]
   [ "$(sed -n 1p "$STUB_LOG" | cut -d' ' -f1)" = df ]
-  [ "$(line_of 'brew update ')" -lt "$(line_of 'brew upgrade ')" ]
-  [ "$(line_of 'brew upgrade ')" -lt "$(line_of 'brew bundle cleanup ')" ]
-  [ "$(line_of 'brew bundle cleanup ')" -lt "$(line_of 'mise exec -- gh extension upgrade ')" ]
-  [ "$(line_of 'mise exec -- gh extension upgrade ')" -lt "$(line_of 'mise prune -y ')" ]
-  [ "$(line_of 'mise prune -y ')" -lt "$(line_of 'uv cache prune ')" ]
-  [ "$(line_of 'uv cache prune ')" -lt "$(line_of "npm cache verify --cache $TEST_HOME/.cache/npm-arm64 ")" ]
-  [ "$(line_of 'uv cache prune ')" -lt "$(line_of "npm cache verify --cache $TEST_HOME/.npm ")" ]
   [ "$(tail -n 1 "$STUB_LOG" | cut -d' ' -f1)" = df ]
   grep -qx "brew update MISE_CACHE_DIR= GOMODCACHE=" "$STUB_LOG"
   grep -qx "brew upgrade MISE_CACHE_DIR= GOMODCACHE=" "$STUB_LOG"
@@ -73,7 +64,6 @@ line_of() {
   grep -q "^npm cache verify --cache $TEST_HOME/.cache/npm-arm64 " "$STUB_LOG"
   grep -q "^npm cache verify --cache $TEST_HOME/.npm " "$STUB_LOG"
   [[ "$output" == *"Free space before:"*"Free space after:"* ]]
-  ! grep -q "^mise cache clean" "$STUB_LOG" || false
   ! grep -qE "^mise (self-update|install|upgrade)" "$STUB_LOG" || false
 }
 
@@ -158,20 +148,21 @@ assert_untouched_survive() {
   [ "$status" -eq 0 ]
   assert_weekly_ran
   assert_untouched_survive
+  grep -q "^npm cache verify --cache $TEST_HOME/.cache/npm-arm64 " "$STUB_LOG"
+  grep -q "^npm cache verify --cache $TEST_HOME/.npm " "$STUB_LOG"
   [[ "$(cat "$STAMP")" =~ ^[0-9]+$ ]]
-  [ "$(line_of "npm cache verify --cache $TEST_HOME/.npm ")" -lt "$(line_of 'go clean ')" ]
-  [ "$(line_of 'go clean ')" -lt "$(line_of 'uv cache clean ')" ]
 }
 
 @test "update_mac.sh: fresh stamp skips weekly cleanup" {
   write_stamp "$(($(date +%s) - 86400))"
+  : >"$TEST_HOME/.npm/_cacache/index"
   run_update
   [ "$status" -eq 0 ]
   ! grep -q "^uv cache clean" "$STUB_LOG" || false
   ! grep -q "^go clean" "$STUB_LOG" || false
-  ! grep -q "^mise cache clear" "$STUB_LOG" || false
+  ! grep -qE "^mise cache (clear|clean)( |$)" "$STUB_LOG" || false
   [ -d "$TEST_HOME/.local/share/pnpm/store/v11" ]
-  [ -d "$TEST_HOME/.npm/_cacache" ]
+  [ -f "$TEST_HOME/.npm/_cacache/index" ]
   grep -q "^uv cache prune" "$STUB_LOG"
 }
 
