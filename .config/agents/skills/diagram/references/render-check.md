@@ -5,16 +5,18 @@ Mermaid の図をブラウザで描画し、描画が止まらないか、ノー
 
 ## いつ使うか
 
-- ユーザーが描画を確かめるよう頼んだとき
-- この skill に載っていない書き方や設定を図に使ったとき
+[SKILL.md](../SKILL.md) の「描画を確かめる」に当てはまるときに使う。
 
 ブラウザとローカルのサーバーを動かし、CDN から Mermaid を読むので、ほかの図では使わない。
 
 ## 用意するもの
 
-- `playwright-cli`。コマンドの使い方は同梱の `playwright-cli` の skill にある
-- `python3`。ローカルのサーバーに使う
-- jsDelivr と、図が読む画像のホストに届くネットワーク。ページは Mermaid と、Markdown のパーサーの markdown-it を jsDelivr から読む
+- `playwright-cli`。
+  コマンドの使い方は同梱の `playwright-cli` の skill にある
+- `python3`。
+  ローカルのサーバーに使う
+- jsDelivr と、図が読む画像のホストに届くネットワーク。
+  ページは Mermaid と、Markdown のパーサーの markdown-it を jsDelivr から読む
 
 ## 手順
 
@@ -31,8 +33,9 @@ SKILL_DIR はこの skill の SKILL.md があるディレクトリの絶対パ�
    cp "${SKILL_DIR}/references/render-check.html" <Markdown をコピーしたディレクトリ>
    ```
 
-2. 確かめる Mermaid のバージョンを決める。表示先 (GitHub など) で `info` だけを含む Mermaid のコードフェンスを描画させると、
-   その表示先のバージョンが分かる。分からないときは `npm view mermaid version` が返す最新のバージョンにする
+2. 確かめる Mermaid のバージョンを決める。
+   表示先 (GitHub など) で `info` だけを含む Mermaid のコードフェンスを描画させると、その表示先のバージョンが分かる。
+   分からないときは `npm view mermaid version` が返す最新のバージョンにする
 3. 空いている port でサーバーをバックグラウンドで動かす
 
    ```bash
@@ -51,8 +54,9 @@ SKILL_DIR はこの skill の SKILL.md があるディレクトリの絶対パ�
    - `ok N`: N 個の図がすべて描画された
    - `error: <番号>: <メッセージ>`: その番号の図 (ファイルの上から数えた順) が描画されなかった。
      title には最初に失敗した図だけが出る
-   - 図ごとの結果は `summary` に出る。`flowchart` では `nodes` が定義したノードの数と、
-     `edges` が辺の数 (見えない辺 `~~~` を含む) と合うかを見る。ほかの図種では `nodes` と `edges` を見ない
+   - 図ごとの結果は `summary` に出る。
+     `flowchart` では `nodes` が定義したノードの数と、`edges` が辺の数 (見えない辺 `~~~` を含む) と合うかを見る。
+     ほかの図種では `nodes` と `edges` を見ない
 
    ```bash
    playwright-cli -s=render-check --raw eval "document.getElementById('summary').textContent"
@@ -67,8 +71,7 @@ SKILL_DIR はこの skill の SKILL.md があるディレクトリの絶対パ�
 7. 図が外部の画像を読むときは、画像のホストを止めて読み直し、それでも `ok N` になることを確かめる。
    `<画像のホスト>` は図の画像の URL のホストにする (Iconify なら `api.iconify.design`)。
    ホストが複数あるときは、ホストごとに route を足す。
-   画像が jsDelivr にあるときは、ページが読む Mermaid と markdown-it まで止めないよう、
-   画像のパスに絞る (例: `https://cdn.jsdelivr.net/npm/simple-icons@*/**`)。
+   画像が jsDelivr にあるときは、ページが読む Mermaid と markdown-it まで止めないよう、画像のパスに絞る (例: `https://cdn.jsdelivr.net/npm/simple-icons@*/**`)。
    route を付けると Playwright は http のキャッシュを使わないので、読み直しで画像も取りに行く
 
    ```bash
@@ -87,6 +90,5 @@ SKILL_DIR はこの skill の SKILL.md があるディレクトリの絶対パ�
 
 ## ページ
 
-[render-check.html](render-check.html) は `src` で Markdown のファイル名を、`v` で Mermaid のバージョンを受け取り、
-ファイルの中の `mermaid` のコードフェンスを上から順に描画する。
+[render-check.html](render-check.html) は `src` で Markdown のファイル名を、`v` で Mermaid のバージョンを受け取り、ファイルの中の `mermaid` のコードフェンスを上から順に描画する。
 フェンスは CommonMark のパーサーの markdown-it で抜き出すので、字下げしたコードブロックと HTML コメントの中のフェンスは図に数えない。

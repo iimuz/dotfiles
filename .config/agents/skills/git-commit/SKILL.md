@@ -16,14 +16,14 @@ description: >-
 
 1. stage する
    - `git diff --staged --name-only` で stage 済みのファイルを確かめる
-   - 何も stage されていなければ、`git diff --name-only` で追跡中のファイルの変更を、
-     `git ls-files --others --exclude-standard` で未追跡のファイルを挙げる。会話の文脈 (直前に終えたタスク)、
-     パス、diff の中身からタスクに関係するファイルを選び、`git add <file>...` でそれだけを stage する
+   - 何も stage されていなければ、`git diff --name-only` で追跡中のファイルの変更を、`git ls-files --others --exclude-standard` で未追跡のファイルを挙げる。
+     会話の文脈 (直前に終えたタスク)、パス、diff の中身からタスクに関係するファイルを選び、`git add <file>...` でそれだけを stage する
    - それでも何も stage されなければ、見つかった unstaged のファイルを挙げて止まる
 2. メッセージを書く
    - `git --no-pager diff --staged` で diff を読む
    - [types.md](references/types.md) から type を 1 つ選ぶ
-   - description は英語の命令形で書く。末尾にピリオドもカンマも付けず、ファイルパスだけにしない。
+   - description は英語の命令形で書く。
+     末尾にピリオドもカンマも付けず、ファイルパスだけにしない。
      type を含めて 100 字以内にする
    - 本文は任意で、`-` の箇条書きにする
 3. コミットする
@@ -33,7 +33,8 @@ description: >-
 
 ## メッセージのテンプレート
 
-`<...>` を中身に置き換える。本文が無ければ、`<body>` とその前の空行を消す。
+`<...>` を中身に置き換える。
+本文が無ければ、`<body>` とその前の空行を消す。
 
 ```text
 <type>: <description>
