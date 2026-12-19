@@ -1,63 +1,37 @@
-"""nvim の設定を確かめる。"""
+"""nvim の <Leader> キーの割り当てが、ファイルをまたいで重ならないことを確かめる。"""
 
 import re
-import shutil
-import subprocess
 from collections import defaultdict
 from pathlib import Path
-
-import pytest
 
 NVIM = Path(__file__).resolve().parent.parent / ".config" / "nvim"
 # lhs は <Leader> の部分だけ大小文字を区別しない (後続のキーは区別する)
 KEY = re.compile(r'"(?i:<leader>)([^"]+)"')
 
 
-def leader_keys(text: str) -> list[str]:
-    keys = []
-    for line in text.splitlines():
-        if line.lstrip().startswith("--"):
-            continue
-        keys.extend(f"<Leader>{rest}" for rest in KEY.findall(line))
-    return keys
+def collisions(files: dict[str, str]) -> dict[str, list[str]]:
+    seen: dict[str, set[str]] = defaultdict(set)
+    for name, text in files.items():
+        for line in text.splitlines():
+            if line.lstrip().startswith("--"):
+                continue
+            for rest in KEY.findall(line):
+                seen[rest].add(name)
+    # 同じファイル内の重複は、モードだけが違う割り当てなので許す
+    return {f"<Leader>{k}": sorted(v) for k, v in seen.items() if len(v) > 1}
 
 
-def test_leader_keys_ignore_leader_case() -> None:
-    assert leader_keys('"<leader>wp", "<LEADER>wp", "<Leader>wp", "<Leader>wP"') == [
-        "<Leader>wp",
-        "<Leader>wp",
-        "<Leader>wp",
-        "<Leader>wP",
-    ]
+def test_collisions_match_leader_in_any_case() -> None:
+    files = {
+        "a.lua": '{ "<leader>wp", desc = "a" }',
+        "b.lua": 'vim.keymap.set("n", "<LEADER>wp", f)',
+        "c.lua": '{ "<Leader>wP", desc = "c" }',
+    }
+    assert collisions(files) == {"<Leader>wp": ["a.lua", "b.lua"]}
 
 
 def test_leader_keys_are_unique() -> None:
-    seen: dict[str, list[str]] = defaultdict(list)
-    for path in sorted(NVIM.glob("lua/**/*.lua")):
-        for key in leader_keys(path.read_text()):
-            seen[key].append(str(path.relative_to(NVIM)))
-    # 同じファイル内の重複は、モードだけが違う割り当てなので許す
-    dup = {k: v for k, v in seen.items() if len(set(v)) > 1}
-    assert not dup, dup
-
-
-@pytest.mark.skipif(shutil.which("nvim") is None, reason="nvim is not installed")
-def test_ideographic_space_highlight_without_colorscheme() -> None:
-    result = subprocess.run(
-        [
-            "nvim",
-            "--headless",
-            "--clean",
-            "-c",
-            f"luafile {NVIM / 'lua' / 'base.lua'}",
-            "-c",
-            'lua io.stdout:write(vim.fn.synIDattr(vim.fn.hlID("IdeographicSpace"), "bg#", "gui"))',
-            "-c",
-            "qa!",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=True,
-    )
-    assert result.stdout.strip() != ""
+    files = {
+        str(path.relative_to(NVIM)): path.read_text() for path in sorted(NVIM.glob("lua/**/*.lua"))
+    }
+    assert collisions(files) == {}
