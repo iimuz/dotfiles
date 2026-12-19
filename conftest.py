@@ -1,4 +1,4 @@
-"""Pytest configuration: make hook modules importable."""
+"""Pytest configuration: gh-ops のスクリプトと statusline.py を import できるようにする。"""
 
 import importlib.util
 import sys
@@ -24,23 +24,10 @@ def _load_module(name: str, file_path: Path) -> None:
 _gh_ops = types.ModuleType("gh_ops")
 sys.modules.setdefault("gh_ops", _gh_ops)
 
-_load_module(
-    "gh_ops.create_review",
-    _PROJECT_ROOT / ".config" / "agents" / "skills" / "gh-ops" / "scripts" / "create_review.py",
-)
-_gh_ops.create_review = sys.modules["gh_ops.create_review"]
-
-_load_module(
-    "gh_ops.append_review",
-    _PROJECT_ROOT / ".config" / "agents" / "skills" / "gh-ops" / "scripts" / "append_review.py",
-)
-_gh_ops.append_review = sys.modules["gh_ops.append_review"]
-
-_load_module(
-    "gh_ops.reply_review",
-    _PROJECT_ROOT / ".config" / "agents" / "skills" / "gh-ops" / "scripts" / "reply_review.py",
-)
-_gh_ops.reply_review = sys.modules["gh_ops.reply_review"]
+_GH_OPS_SCRIPTS = _PROJECT_ROOT / ".config" / "agents" / "skills" / "gh-ops" / "scripts"
+for _name in ("create_review", "append_review", "reply_review"):
+    _load_module(f"gh_ops.{_name}", _GH_OPS_SCRIPTS / f"{_name}.py")
+    setattr(_gh_ops, _name, sys.modules[f"gh_ops.{_name}"])
 
 _load_module(
     "config.claude.statusline",

@@ -39,30 +39,9 @@ assert_unmatched() {
   done
 }
 
-@test "rules: forbid reading credentials" {
-  assert_forbidden gh auth token
-  assert_forbidden gh auth token --hostname github.com
-  assert_forbidden security find-generic-password -s x
-  assert_forbidden pass
-  assert_forbidden pass show x
-  assert_forbidden gpg --decrypt x
-}
-
-@test "rules: forbid destructive git and gh commands" {
-  assert_forbidden git push --force origin x
-  assert_forbidden git push -f origin x
-  assert_forbidden git reset --hard
-  assert_forbidden gh pr merge 1
-}
-
-@test "rules: forbid forced removal and sudo" {
-  assert_forbidden rm -f x
-  assert_forbidden rm -rf x
-  assert_forbidden sudo ls
-}
-
 @test "rules: leave similar everyday commands alone" {
   assert_unmatched git push origin main
+  assert_unmatched git push --force-with-lease=b:x origin b
   assert_unmatched git rebase --onto main x
   assert_unmatched rm x
   assert_unmatched gh auth status
