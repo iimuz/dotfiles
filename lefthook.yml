@@ -39,6 +39,8 @@ pre-commit:
             glob: "**/*.py"
             run: mise run lint:py -- {staged_files}
           - name: test
+            # lefthook 2 の `**/` は 1 階層以上のディレクトリを要求するので、ルート直下のファイル
+            # (mise.toml など) にも当てるため `*` と並べる
             glob: "{*,**/*}.{py,bats,sh,toml,json,rules}"
             # git は hook に GIT_DIR や GIT_INDEX_FILE を渡す。残すと、テストが作る仮のリポジトリへの
             # git の操作が作業中のリポジトリに向く

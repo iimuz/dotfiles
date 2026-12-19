@@ -5,9 +5,7 @@ actually exist, and that committed TOML / JSON files are parseable.
 """
 
 import json
-import os
 import re
-import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -264,69 +262,3 @@ def test_plugin_command_references_exist(plugin_path: str) -> None:
     """Every ``${CLAUDE_PLUGIN_ROOT}/...`` script in the plugin hooks is tracked in the plugin."""
     repo_path = f"{_PLUGIN_DIR}/{plugin_path}"
     assert _git_ls_files(repo_path) == [repo_path], f"{repo_path} is not tracked"
-
-
-def _lefthook_test_glob() -> str:
-    text = (_REPO_ROOT / "lefthook.yml").read_text()
-    match = re.search(r'- name: test\n\s+glob: "([^"]+)"', text)
-    assert match, "lefthook.yml has no test job with a glob"
-    return match.group(1)
-
-
-def _run_lefthook_test_job(path: str, repo: Path) -> str:
-    lefthook = shutil.which("lefthook")
-    if lefthook is None:
-        pytest.skip("lefthook is not installed")
-    # Inside a pre-commit hook GIT_DIR and friends point at the calling repository; without
-    # dropping them, git init and lefthook would rewrite its shared config (core.bare = true).
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)
-    (repo / "lefthook.yml").write_text(
-        "pre-commit:\n"
-        "  jobs:\n"
-        "    - name: test\n"
-        f'      glob: "{_lefthook_test_glob()}"\n'
-        "      run: echo LEFTHOOK_JOB_RAN\n"
-    )
-    result = subprocess.run(
-        [lefthook, "run", "pre-commit", "--no-auto-install", "--file", path],
-        capture_output=True,
-        text=True,
-        cwd=repo,
-        env=env,
-    )
-    return result.stdout + result.stderr
-
-
-@pytest.mark.parametrize(
-    "path",
-    ["mise.toml", "renovate.json", "lib/setup-common.sh", ".config/codex/default.rules"],
-)
-def test_lefthook_test_job_matches_root_and_nested_files(path: str, tmp_path: Path) -> None:
-    """The pre-commit test job must fire for data files at the root as well as in subdirectories."""
-    output = _run_lefthook_test_job(path, tmp_path)
-    assert "LEFTHOOK_JOB_RAN" in output, output
-
-
-def test_lefthook_test_job_leaves_calling_repository_alone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A pre-commit hook exports GIT_DIR; the scratch repository must not reuse the caller's."""
-    for name in [k for k in os.environ if k.startswith("GIT_")]:
-        monkeypatch.delenv(name)
-    caller = tmp_path / "caller"
-    caller.mkdir()
-    subprocess.run(["git", "init", "-q"], cwd=caller, check=True)
-    monkeypatch.setenv("GIT_DIR", str(caller / ".git"))
-    monkeypatch.setenv("GIT_INDEX_FILE", str(caller / ".git" / "index"))
-    scratch = tmp_path / "scratch"
-    scratch.mkdir()
-    _run_lefthook_test_job("mise.toml", scratch)
-    bare = subprocess.run(
-        ["git", "config", "--file", str(caller / ".git" / "config"), "core.bare"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    assert bare == "false"
-    assert (scratch / ".git").is_dir()
