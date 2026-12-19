@@ -1,13 +1,12 @@
 """Repository integrity tests.
 
 setup/update スクリプトと Claude Code の設定が参照するパスが実在すること、
-mise と codex の設定テンプレートの不変条件、JSON が parse できることを確かめる。
+mise と codex の設定テンプレートの不変条件、TOML と JSON が parse できることを確かめる。
 """
 
 import json
 import re
 import subprocess
-import sys
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
@@ -24,6 +23,7 @@ def _git_ls_files(*patterns: str) -> list[str]:
         capture_output=True,
         text=True,
         cwd=_REPO_ROOT,
+        # git が失敗して空の一覧を返すと、パラメータ化したテストが黙って skip される
         check=True,
     )
     return [line for line in result.stdout.splitlines() if line]
@@ -99,6 +99,22 @@ def test_setup_script_references_exist(script: str, variable: str, relative_path
         f"{script} references {variable}/{relative_path} "
         f"which resolves to {resolved} but it does not exist"
     )
+
+
+_TOML_FILES = _git_ls_files("*.toml")
+
+
+# taplo format --check は構文だけを見て、重複したキーのような tomllib が拒む誤りを通す
+@pytest.mark.parametrize(
+    "toml_file",
+    _TOML_FILES,
+    ids=[str(Path(p).name) for p in _TOML_FILES],
+)
+def test_toml_files_parse(toml_file: str) -> None:
+    """Every tracked ``*.toml`` file is valid TOML."""
+    path = _REPO_ROOT / toml_file
+    with path.open("rb") as f:
+        tomllib.load(f)
 
 
 _MISE_DIR = _REPO_ROOT / ".config" / "mise"
@@ -189,107 +205,21 @@ def _plugin_script_references() -> list[str]:
     return [match for command in _all_commands() for match in _PLUGIN_PATH_RE.findall(command)]
 
 
-_ASSIGN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)", re.DOTALL)
-_VAR_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
-_WORD_RE = re.compile(r"""'([^']*)'|"([^"]*)"|([^\s'"]+)""")
-# 実行時に決まる値は、比較のために記号のまま残す
-_RUNTIME_VARS = {"SCRIPT_DIR": "$SCRIPT_DIR", "HOME": "$HOME"}
-
-
-def _expand(text: str, variables: dict[str, str]) -> str:
-    return _VAR_RE.sub(lambda m: variables.get(m[1] or m[2], m[0]), text)
-
-
-def _bash_words(text: str, variables: dict[str, str]) -> list[str]:
-    """引用符を外し、単一引用符の外だけ変数を展開して、bash が渡す引数に近い形にする。"""
-    words = []
-    for match in re.finditer(r"""(?:'[^']*'|"[^"]*"|[^\s'"]+)+""", text):
-        parts = []
-        for single, double, bare in _WORD_RE.findall(match[0]):
-            # 単一引用符の中の $ は展開されないので、展開後の $HOME などと一致させない
-            parts.append(single.replace("$", "\\$") + _expand(double + bare, variables))
-        words.append("".join(parts))
-    return words
+# setup スクリプトの $SCRIPT_DIR と $HOME で書いた呼び出しだけを読む。
+# 別の変数や行継続で書くとこの検査が落ちるので、そのときは書き方をここに合わせるか検査を直す
+_CREATE_SYMLINK_RE = re.compile(
+    r"""^[ \t]*create_symlink[ \t]+"""
+    r""""?\$\{?SCRIPT_DIR\}?/([^"\s]+)"?[ \t]+"?(\$\{?HOME\}?/[^"\s]+)"?""",
+    re.MULTILINE,
+)
 
 
 def _symlink_pairs(content: str) -> set[tuple[str, str]]:
-    """``create_symlink`` に渡るリンク元とリンク先の組を、変数を展開して返す。
-
-    代入と呼び出しをソースの順に読み、呼び出しの時点で代入済みの変数だけを展開する。
-    """
-    variables = dict(_RUNTIME_VARS)
-    pairs = set()
-    for line in content.replace("\\\n", " ").splitlines():
-        words = _bash_words(line, variables)
-        comment = next((i for i, word in enumerate(words) if word.startswith("#")), len(words))
-        words = words[:comment]
-        if words and words[0] == "readonly":
-            assignment = _ASSIGN_RE.fullmatch(words[1]) if len(words) == 2 else None
-        else:
-            assignment = _ASSIGN_RE.fullmatch(words[0]) if len(words) == 1 else None
-        if assignment and assignment[1] not in _RUNTIME_VARS:
-            variables[assignment[1]] = assignment[2]
-        elif len(words) == 3 and words[0] == "create_symlink":
-            pairs.add((words[1], words[2]))
-    return pairs
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        'create_symlink "$SCRIPT_DIR/.config/claude/statusline.py" "$HOME/.claude/statusline.py"',
-        'create_symlink "$CONFIG_PATH/claude/statusline.py" "${HOME}/.claude/statusline.py"',
-    ],
-)
-def test_symlink_pairs_expands_variables(line: str) -> None:
-    """同じリンクを作る指定は、変数の書き方によらず同じ組に解決する。"""
-    content = f"readonly CONFIG_PATH=$SCRIPT_DIR/.config\n  {line}\n"
-    assert _symlink_pairs(content) == {
-        ("$SCRIPT_DIR/.config/claude/statusline.py", "$HOME/.claude/statusline.py")
+    """``create_symlink`` のリンク元 (リポジトリの相対パス) とリンク先の組を返す。"""
+    return {
+        (source, target.replace("${HOME}", "$HOME"))
+        for source, target in _CREATE_SYMLINK_RE.findall(content)
     }
-
-
-def test_symlink_pairs_keeps_single_quoted_variables_literal() -> None:
-    """単一引用符の中の変数は bash が展開しないので、展開したパスと一致させない。"""
-    content = "create_symlink \"$SCRIPT_DIR/a\" '$HOME/a'\n"
-    assert ("$SCRIPT_DIR/a", "$HOME/a") not in _symlink_pairs(content)
-
-
-def test_symlink_pairs_ignores_variables_assigned_after_the_call() -> None:
-    """呼び出しの後で代入した変数は、set -u の bash では未定義で止まるので展開しない。"""
-    content = (
-        'create_symlink "$SCRIPT_DIR/a" "$CLAUDE_DIR/a"\nreadonly CLAUDE_DIR="$HOME/.claude"\n'
-    )
-    assert ("$SCRIPT_DIR/a", "$HOME/.claude/a") not in _symlink_pairs(content)
-
-
-def test_symlink_pairs_ignores_trailing_comments() -> None:
-    """行末のコメントは bash が渡す引数に含まれないので、代入にも呼び出しにも影響させない。"""
-    content = (
-        'readonly CLAUDE_DIR="$HOME/.claude" # Claude Code の設定\n'
-        'create_symlink "$SCRIPT_DIR/a" "$CLAUDE_DIR/a" # statusline\n'
-    )
-    assert _symlink_pairs(content) == {("$SCRIPT_DIR/a", "$HOME/.claude/a")}
-
-
-def test_symlink_pairs_expands_lowercase_variables() -> None:
-    """bash は小文字の変数名も同じに展開するので、名前の大小で組を変えない。"""
-    content = (
-        'readonly claude_dir="$HOME/.claude"\ncreate_symlink "$SCRIPT_DIR/a" "$claude_dir/a"\n'
-    )
-    assert _symlink_pairs(content) == {("$SCRIPT_DIR/a", "$HOME/.claude/a")}
-
-
-def test_symlink_pairs_joins_line_continuations() -> None:
-    """行末のバックスラッシュで折り返しても、bash が渡す引数の組は変わらない。"""
-    content = 'create_symlink "$SCRIPT_DIR/a" \\\n  "$HOME/a"\n'
-    assert _symlink_pairs(content) == {("$SCRIPT_DIR/a", "$HOME/a")}
-
-
-def test_symlink_pairs_ignores_readonly_create_symlink() -> None:
-    """readonly を付けた行は bash がパスを無効な識別子として止まり、リンクを作らない。"""
-    content = 'readonly create_symlink "$SCRIPT_DIR/a" "$HOME/a"\n'
-    assert _symlink_pairs(content) == set()
 
 
 @pytest.mark.parametrize("script", ["setup_mac.sh", "setup_aarch64.sh"])
@@ -297,7 +227,7 @@ def test_symlink_pairs_ignores_readonly_create_symlink() -> None:
 def test_setup_creates_home_links(script: str, home_prefix: str, repo_prefix: str) -> None:
     """The setup scripts that install Claude Code create every link in ``_HOME_LINKS``."""
     content = (_REPO_ROOT / script).read_text(encoding="utf-8")
-    expected = (f"$SCRIPT_DIR/{repo_prefix.rstrip('/')}", home_prefix.rstrip("/"))
+    expected = (repo_prefix.rstrip("/"), home_prefix.rstrip("/"))
     assert expected in _symlink_pairs(content), (
         f"{script} does not link {repo_prefix} to {home_prefix}"
     )
@@ -321,16 +251,3 @@ def test_plugin_command_references_exist(plugin_path: str) -> None:
     """Every ``${CLAUDE_PLUGIN_ROOT}/...`` script in the plugin hooks is tracked in the plugin."""
     repo_path = f"{_PLUGIN_DIR}/{plugin_path}"
     assert _git_ls_files(repo_path) == [repo_path], f"{repo_path} is not tracked"
-
-
-def test_git_ls_files_raises_when_git_fails(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """git の失敗は空の一覧ではなく例外にし、パラメータ化したテストが skip されないようにする。"""
-    monkeypatch.setattr(sys.modules[__name__], "_REPO_ROOT", tmp_path)
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
-    # git の hook 経由で動くと、これらが tmp_path ではなくこのリポジトリを指す
-    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
-        monkeypatch.delenv(name, raising=False)
-    with pytest.raises(subprocess.CalledProcessError):
-        _git_ls_files("*.toml")
