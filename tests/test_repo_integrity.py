@@ -6,6 +6,7 @@ actually exist, and that committed TOML / JSON files are parseable.
 
 import json
 import re
+import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -262,3 +263,36 @@ def test_plugin_command_references_exist(plugin_path: str) -> None:
     """Every ``${CLAUDE_PLUGIN_ROOT}/...`` script in the plugin hooks is tracked in the plugin."""
     repo_path = f"{_PLUGIN_DIR}/{plugin_path}"
     assert _git_ls_files(repo_path) == [repo_path], f"{repo_path} is not tracked"
+
+
+def _lefthook_test_glob() -> str:
+    text = (_REPO_ROOT / "lefthook.yml").read_text()
+    match = re.search(r'- name: test\n\s+glob: "([^"]+)"', text)
+    assert match, "lefthook.yml has no test job with a glob"
+    return match.group(1)
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["mise.toml", "renovate.json", "lib/setup-common.sh", ".config/codex/default.rules"],
+)
+def test_lefthook_test_job_matches_root_and_nested_files(path: str, tmp_path: Path) -> None:
+    """The pre-commit test job must fire for data files at the root as well as in subdirectories."""
+    lefthook = shutil.which("lefthook")
+    if lefthook is None:
+        pytest.skip("lefthook is not installed")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "lefthook.yml").write_text(
+        "pre-commit:\n"
+        "  jobs:\n"
+        "    - name: test\n"
+        f'      glob: "{_lefthook_test_glob()}"\n'
+        "      run: echo LEFTHOOK_JOB_RAN\n"
+    )
+    result = subprocess.run(
+        [lefthook, "run", "pre-commit", "--no-auto-install", "--file", path],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+    )
+    assert "LEFTHOOK_JOB_RAN" in result.stdout, result.stdout + result.stderr

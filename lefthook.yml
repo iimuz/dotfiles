@@ -39,7 +39,7 @@ pre-commit:
             glob: "**/*.py"
             run: mise run lint:py -- {staged_files}
           - name: test
-            glob: "**/*.{py,bats,sh,toml,json,rules}"
+            glob: "{*,**/*}.{py,bats,sh,toml,json,rules}"
             run: mise run test
 
 post-checkout:
