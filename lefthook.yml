@@ -40,7 +40,9 @@ pre-commit:
             run: mise run lint:py -- {staged_files}
           - name: test
             glob: "{*,**/*}.{py,bats,sh,toml,json,rules}"
-            run: mise run test
+            # git は hook に GIT_DIR や GIT_INDEX_FILE を渡す。残すと、テストが作る仮のリポジトリへの
+            # git の操作が作業中のリポジトリに向く
+            run: unset $(git rev-parse --local-env-vars); mise run test
 
 post-checkout:
   jobs:
