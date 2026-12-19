@@ -3,12 +3,12 @@
 # go langの設定ファイル
 
 # === 既に設定されている場合はPATHを削除
-# guradより前に設置しないと切り替え先に存在しない場合に削除できない
+# guardより前に設置しないと切り替え先に存在しない場合に削除できない
 if [ -n "$GOPATH" ]; then
   remove_path "$GOPATH/bin"
 fi
 
-# === Gurad if command does not exist.
+# === Guard if command does not exist.
 if ! type go >/dev/null 2>&1; then return 0; fi
 
 # === 有効化

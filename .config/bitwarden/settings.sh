@@ -2,7 +2,7 @@
 #
 # Setting for Bitwarden.
 
-# Gurad if command does not exist.
+# Guard if command does not exist.
 if ! type bw >/dev/null 2>&1; then return 0; fi
 
 # 自動 lock 付きの unlock
@@ -32,7 +32,7 @@ function bw-unlock() {
     export BW_SESSION
   fi
 
-  # 3. 新しいタイマーをセット
+  # 新しいタイマーをセット
   echo "Bitwarden unlocked. Auto-lock set for ${TIMEOUT} seconds."
 
   (

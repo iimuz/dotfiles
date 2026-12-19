@@ -3,12 +3,12 @@
 # Node settings
 
 # === mac環境など別フォルダになる場合に既にPATHがある場合は削除
-# guradより前に設置しないと切り替え先に存在しない場合に削除できない
+# guardより前に設置しないと切り替え先に存在しない場合に削除できない
 if [ -n "$NPM_USER_PREFIX" ]; then
   remove_path "$NPM_USER_PREFIX/bin"
 fi
 
-# === Gurad if command does not exist.
+# === Guard if command does not exist.
 if ! type npm >/dev/null 2>&1; then return 0; fi
 
 # === npm configで保存場所をarm64/rosettaで変更するために環境変数を追加

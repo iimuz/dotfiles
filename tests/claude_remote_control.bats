@@ -41,3 +41,22 @@ STUB
   claude_remote_control x >/dev/null
   [ -z "${MISE_TRUSTED_CONFIG_PATHS+set}" ]
 }
+
+@test "cleanup deletes only bridge branches, including one that shares its name with a tag" {
+  # git hooks export GIT_DIR and GIT_INDEX_FILE; without unsetting them the
+  # commands below would write to the repository that runs the hook.
+  unset $(git rev-parse --local-env-vars)
+  local repo="$BATS_TEST_TMPDIR/repo"
+  git init -q "$repo"
+  cd "$repo"
+  git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false \
+    commit -q --allow-empty -m init
+  git branch bridge-foo
+  git -c tag.gpgsign=false tag bridge-foo
+  git branch feature-bridge-foo
+  source "$SCRIPT"
+  run claude_remote_cleanup
+  [ "$status" -eq 0 ]
+  [ -z "$(git for-each-ref 'refs/heads/bridge-*')" ]
+  git rev-parse -q --verify refs/heads/feature-bridge-foo
+}
