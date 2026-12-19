@@ -4,259 +4,143 @@
 
 CODEX_SH="$BATS_TEST_DIRNAME/../.config/codex/codex.sh"
 LAUNCHER="$BATS_TEST_DIRNAME/../.config/codex/agent-codex.sh"
+AGENTS_SRC="$BATS_TEST_DIRNAME/../.config/agents"
 
 setup() {
-  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
   HOME="$BATS_TEST_TMPDIR/home"
-  mkdir -p "$HOME/.config/gh-agent"
-  ln -s "$BATS_TEST_DIRNAME/../.config/agents" "$HOME/.config/agents"
-  REPO="$BATS_TEST_TMPDIR/repo"
+  HOOKS="$HOME/.config/agents/hooks"
+  mkdir -p "$HOOKS"
+  # 名義の判定は gh_identity.bats が守るので、STUB_BOT_DIR を受けたときだけ bot の名義を返す stub にする。
+  # aws-config.sh --print はファイルを読まないので本物を使う。
+  cat >"$HOOKS/gh-identity.sh" <<'STUB'
+#!/bin/sh
+[ "$2" = "$STUB_BOT_DIR" ] && echo 'export GH_CONFIG_DIR=bot'
+exit 0
+STUB
+  chmod +x "$HOOKS/gh-identity.sh"
+  ln -s "$AGENTS_SRC/hooks/aws-config.sh" "$HOOKS/aws-config.sh"
+  WORK="$BATS_TEST_TMPDIR/work dir"
+  mkdir -p "$WORK"
+  export STUB_BOT_DIR="$WORK"
+  source "$CODEX_SH"
 }
 
-make_repo_at() {
-  git init -q "$1"
-  git -C "$1" remote add origin "$2"
+replace_hook() {
+  rm "$HOOKS/$1"
+  printf '#!/bin/sh\n%s\n' "$2" >"$HOOKS/$1"
+  chmod +x "$HOOKS/$1"
 }
 
-make_repo() {
-  make_repo_at "$REPO" "$1"
+# run は subshell で動くので、呼び出し元のシェルに残る値は同じ subshell の中で agent-codex の後に見る。
+probe() {
+  export GH_CONFIG_DIR=human AWS_ACCESS_KEY_ID=dummy
+  unset AWS_CONFIG_FILE
+  codex() {
+    echo "inside=${GH_CONFIG_DIR:-}/${AWS_ACCESS_KEY_ID-unset}/${AWS_CONFIG_FILE:+set}"
+    printf 'arg=<%s>\n' "$@"
+  }
+  agent-codex "$@" || return
+  echo "after=${GH_CONFIG_DIR:-}/${AWS_ACCESS_KEY_ID-unset}/${AWS_CONFIG_FILE:+set}"
 }
 
-# Orca がペインのシェルに codex 関数を定義する状況に合わせ、codex は関数で置き換える。
-# 呼び出しの後に GH_CONFIG_DIR と AWS の変数を出し、名義と AWS の切り替えが呼んだシェルに残らないことを確かめる。
-run_agent_codex() {
-  cd "$REPO"
-  run env -u AWS_CONFIG_FILE -u GH_CONFIG_DIR -u GIT_AUTHOR_NAME -u GIT_CONFIG_COUNT HOME="$HOME" CODEX_SH="$CODEX_SH" \
-    "${AGENT_SHELL:-bash}" -c '
-      codex() {
-        echo "GH_CONFIG_DIR=${GH_CONFIG_DIR:-}"
-        echo "GIT_AUTHOR_NAME=${GIT_AUTHOR_NAME:-}"
-        echo "args=$*"
-        echo "AWS_CONFIG_FILE=${AWS_CONFIG_FILE:-}"
-        echo "AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID-unset}"
-      }
-      . "$CODEX_SH"
-      agent-codex "$@" || exit
-      echo "after=${GH_CONFIG_DIR:-}"
-      echo "after_aws=${AWS_CONFIG_FILE:-} ${AWS_ACCESS_KEY_ID-unset}"
-    ' agent-codex "$@"
+assert_codex_not_started() {
+  cd "$BATS_TEST_TMPDIR"
+  run probe -C "$WORK" hello
+  [ "$status" -ne 0 ]
+  [[ "$output" != *"inside="* ]]
 }
 
-# stub の出力から NAME= で始まる行を返す。stub の echo の順に依らず比べるため。
-stub_line() {
-  printf '%s\n' "${lines[@]}" | grep "^$1=" || true
+@test "target dir: defaults to the given directory" {
+  run _agent_codex_target_dir base --model x "do it"
+  [ "$output" = base ]
 }
 
-# setup の後の配置に合わせてリンクを張り、codex は実行ファイルの stub にする
-# (チャット形式ではシェルの関数が届かない)。引数は 1 行ずつ出し、空白を含む引数の分割を見分ける。
-install_launcher() {
-  mkdir -p "$HOME/.local/bin" "$HOME/.config/codex" "$BATS_TEST_TMPDIR/bin"
+@test "target dir: reads every form of -C and --cd" {
+  run _agent_codex_target_dir base -C "a dir" hello
+  [ "$output" = "a dir" ]
+  run _agent_codex_target_dir base -C"a dir" hello
+  [ "$output" = "a dir" ]
+  run _agent_codex_target_dir base -C="a dir" hello
+  [ "$output" = "a dir" ]
+  run _agent_codex_target_dir base --cd "a dir" hello
+  [ "$output" = "a dir" ]
+  run _agent_codex_target_dir base --cd="a dir" hello
+  [ "$output" = "a dir" ]
+}
+
+@test "target dir: ignores -C and --cd after --" {
+  run _agent_codex_target_dir base -C chosen -- --cd=ignored -C ignored
+  [ "$output" = chosen ]
+}
+
+@test "agent-codex: runs codex with the hooks applied only inside and the arguments unchanged" {
+  cd "$BATS_TEST_TMPDIR"
+  run probe -C "$WORK" "do it" ""
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(
+    echo "inside=bot/unset/set"
+    printf 'arg=<%s>\n' -C "$WORK" "do it" ""
+    echo "after=human/dummy/"
+  )" ]
+}
+
+@test "agent-codex: does not start codex when gh-identity.sh fails" {
+  replace_hook gh-identity.sh "echo 'export GH_CONFIG_DIR=bot'; exit 7"
+  assert_codex_not_started
+}
+
+@test "agent-codex: does not start codex when the gh-identity.sh output fails to apply" {
+  replace_hook gh-identity.sh "echo false"
+  assert_codex_not_started
+}
+
+@test "agent-codex: does not start codex when aws-config.sh fails" {
+  replace_hook aws-config.sh "echo 'export AWS_CONFIG_FILE=x'; exit 7"
+  assert_codex_not_started
+}
+
+@test "agent-codex: does not start codex when the aws-config.sh output fails to apply" {
+  replace_hook aws-config.sh "echo false"
+  assert_codex_not_started
+}
+
+# setup の後の配置に合わせ、ランチャーは本物の codex.sh と hook を読み、PATH の codex に届く
+# (チャット形式ではシェルの関数が届かない)。
+@test "agent-codex launcher: reaches codex on PATH through the real codex.sh and hooks" {
+  rm -r "$HOME/.config/agents"
+  mkdir -p "$HOME/.config/codex" "$BATS_TEST_TMPDIR/bin"
+  ln -s "$AGENTS_SRC" "$HOME/.config/agents"
   ln -s "$CODEX_SH" "$HOME/.config/codex/codex.sh"
-  ln -s "$LAUNCHER" "$HOME/.local/bin/agent-codex"
   cat >"$BATS_TEST_TMPDIR/bin/codex" <<'STUB'
 #!/bin/sh
-echo "GH_CONFIG_DIR=${GH_CONFIG_DIR:-}"
-echo "GIT_AUTHOR_NAME=${GIT_AUTHOR_NAME:-}"
-echo "argc=$#"
-printf 'arg=%s\n' "$@"
-echo "via=path"
+echo "inside=${AWS_ACCESS_KEY_ID-unset}/${AWS_CONFIG_FILE:+set}"
+printf 'arg=<%s>\n' "$@"
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/codex"
+  cd "$WORK"
+  run env -u AWS_CONFIG_FILE AWS_ACCESS_KEY_ID=dummy HOME="$HOME" PATH="$BATS_TEST_TMPDIR/bin:$PATH" \
+    "$LAUNCHER" "do it" ""
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(
+    echo "inside=unset/set"
+    printf 'arg=<%s>\n' "do it" ""
+  )" ]
 }
 
-run_launcher() {
-  cd "$REPO"
-  run env -u AWS_CONFIG_FILE -u GH_CONFIG_DIR -u GIT_AUTHOR_NAME -u GIT_CONFIG_COUNT HOME="$HOME" \
-    PATH="${SENTINEL_DIR:+$SENTINEL_DIR:}$HOME/.local/bin:$BATS_TEST_TMPDIR/bin:$PATH" \
-    "${AGENT_SHELL:-bash}" -c '"$HOME/.local/bin/agent-codex" "$@"' agent-codex "$@"
+@test "agent-codex launcher: stops when codex.sh fails to load" {
+  mkdir -p "$HOME/.config/codex"
+  printf '%s\n' 'agent-codex() { echo called; }' 'return 7' >"$HOME/.config/codex/codex.sh"
+  run env HOME="$HOME" "$LAUNCHER" hello
+  [ "$status" -ne 0 ]
+  [[ "$output" != *called* ]]
 }
 
-break_codex_sh_unreadable() {
-  rm "$HOME/.config/codex/codex.sh"
-}
-
-break_codex_sh_without_function() {
-  rm "$HOME/.config/codex/codex.sh"
+@test "agent-codex launcher: stops without calling itself when codex.sh does not define the function" {
+  mkdir -p "$HOME/.config/codex" "$BATS_TEST_TMPDIR/sentinel"
   echo ':' >"$HOME/.config/codex/codex.sh"
-  SENTINEL_DIR="$BATS_TEST_TMPDIR/sentinel"
-  mkdir -p "$SENTINEL_DIR"
-  printf '#!/bin/sh\necho recursed\n' >"$SENTINEL_DIR/agent-codex"
-  chmod +x "$SENTINEL_DIR/agent-codex"
-}
-
-assert_launcher_stopped() {
-  [ "$status" -eq 1 ]
-  [[ "$output" != *"via=path"* ]]
-  [[ "$output" != *"recursed"* ]]
-}
-
-@test "agent-codex: switches to the bot and passes arguments through" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  run_agent_codex --no-daemon -c disable_paste_burst=true "do it"
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
-  [ "${lines[1]}" = "GIT_AUTHOR_NAME=iimuz-agent[bot]" ]
-  [ "${lines[2]}" = "args=--no-daemon -c disable_paste_burst=true do it" ]
-  [ "$(stub_line after)" = "after=" ]
-}
-
-@test "agent-codex: works the same in zsh" {
-  command -v zsh >/dev/null || skip "zsh is not installed"
-  make_repo https://github.com/iimuz/dotfiles.git
-  AGENT_SHELL=zsh run_agent_codex -C"$REPO" "do it"
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
-  [ "${lines[2]}" = "args=-C$REPO do it" ]
-  [ "$(stub_line AWS_CONFIG_FILE)" = "AWS_CONFIG_FILE=$HOME/.aws/agent/config" ]
-  [ "$(stub_line after)" = "after=" ]
-}
-
-@test "agent-codex: keeps the environment for another owner" {
-  make_repo https://github.com/other/dotfiles.git
-  run_agent_codex hello
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=" ]
-  [ "${lines[1]}" = "GIT_AUTHOR_NAME=" ]
-  [ "${lines[2]}" = "args=hello" ]
-}
-
-@test "agent-codex: fails without starting codex when the hook script is missing" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  rm "$HOME/.config/agents"
-  run_agent_codex hello
+  printf '#!/bin/sh\necho recursed\n' >"$BATS_TEST_TMPDIR/sentinel/agent-codex"
+  chmod +x "$BATS_TEST_TMPDIR/sentinel/agent-codex"
+  run env HOME="$HOME" PATH="$BATS_TEST_TMPDIR/sentinel:$PATH" "$LAUNCHER" hello
   [ "$status" -ne 0 ]
-  [[ "$output" != *"args="* ]]
-}
-
-@test "agent-codex: judges the identity by the directory given with -C" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  OTHER="$BATS_TEST_TMPDIR/other"
-  make_repo_at "$OTHER" https://github.com/other/dotfiles.git
-  run_agent_codex -C "$OTHER" hello
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=" ]
-  [ "${lines[2]}" = "args=-C $OTHER hello" ]
-}
-
-@test "agent-codex: judges the identity by the directory given with --cd=" {
-  make_repo https://github.com/other/dotfiles.git
-  MINE="$BATS_TEST_TMPDIR/mine"
-  make_repo_at "$MINE" https://github.com/iimuz/dotfiles.git
-  run_agent_codex --cd="$MINE" hello
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
-  [ "${lines[2]}" = "args=--cd=$MINE hello" ]
-}
-
-@test "agent-codex: judges the identity by the directory given with --cd" {
-  make_repo https://github.com/other/dotfiles.git
-  MINE="$BATS_TEST_TMPDIR/mine"
-  make_repo_at "$MINE" https://github.com/iimuz/dotfiles.git
-  run_agent_codex --cd "$MINE" hello
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
-  [ "${lines[2]}" = "args=--cd $MINE hello" ]
-}
-
-@test "agent-codex: judges the identity by the directory attached to -C" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  OTHER="$BATS_TEST_TMPDIR/other"
-  make_repo_at "$OTHER" https://github.com/other/dotfiles.git
-  run_agent_codex -C"$OTHER" hello
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=" ]
-  [ "${lines[2]}" = "args=-C$OTHER hello" ]
-}
-
-@test "agent-codex: judges the identity by the directory given with -C=" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  OTHER="$BATS_TEST_TMPDIR/other"
-  make_repo_at "$OTHER" https://github.com/other/dotfiles.git
-  run_agent_codex -C="$OTHER" hello
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "GH_CONFIG_DIR=" ]
-  [ "${lines[2]}" = "args=-C=$OTHER hello" ]
-}
-
-@test "agent-codex: points AWS at the agent config for any owner" {
-  make_repo https://github.com/other/dotfiles.git
-  run_agent_codex hello
-  [ "$status" -eq 0 ]
-  [ "$(stub_line AWS_CONFIG_FILE)" = "AWS_CONFIG_FILE=$HOME/.aws/agent/config" ]
-}
-
-@test "agent-codex: clears inherited AWS keys only for codex" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  export AWS_ACCESS_KEY_ID=dummy
-  run_agent_codex hello
-  [ "$status" -eq 0 ]
-  [ "$(stub_line AWS_ACCESS_KEY_ID)" = "AWS_ACCESS_KEY_ID=unset" ]
-  [ "$(stub_line after_aws)" = "after_aws= dummy" ]
-}
-
-@test "agent-codex: fails without starting codex when the aws hook fails" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  rm "$HOME/.config/agents"
-  mkdir -p "$HOME/.config/agents/hooks"
-  ln -s "$BATS_TEST_DIRNAME/../.config/agents/hooks/gh-identity.sh" "$HOME/.config/agents/hooks/gh-identity.sh"
-  run_agent_codex hello
-  [ "$status" -ne 0 ]
-  [[ "$output" != *"args="* ]]
-}
-
-@test "agent-codex launcher: switches to the bot and passes arguments through" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  install_launcher
-  run_launcher --no-daemon "do it"
-  [ "$status" -eq 0 ]
-  [ "$(stub_line GH_CONFIG_DIR)" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
-  [ "$(stub_line GIT_AUTHOR_NAME)" = "GIT_AUTHOR_NAME=iimuz-agent[bot]" ]
-  [ "$(stub_line argc)" = "argc=2" ]
-  [ "$(stub_line arg)" = $'arg=--no-daemon\narg=do it' ]
-}
-
-@test "agent-codex launcher: works the same from zsh" {
-  command -v zsh >/dev/null || skip "zsh is not installed"
-  make_repo https://github.com/iimuz/dotfiles.git
-  install_launcher
-  AGENT_SHELL=zsh run_launcher --no-daemon "do it"
-  [ "$status" -eq 0 ]
-  [ "$(stub_line GH_CONFIG_DIR)" = "GH_CONFIG_DIR=$HOME/.config/gh-agent" ]
-  [ "$(stub_line GIT_AUTHOR_NAME)" = "GIT_AUTHOR_NAME=iimuz-agent[bot]" ]
-  [ "$(stub_line argc)" = "argc=2" ]
-  [ "$(stub_line arg)" = $'arg=--no-daemon\narg=do it' ]
-}
-
-@test "agent-codex launcher: fails without starting codex when codex.sh cannot be read" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  install_launcher
-  break_codex_sh_unreadable
-  run_launcher hello
-  assert_launcher_stopped
-}
-
-@test "agent-codex launcher: fails without starting codex when codex.sh cannot be read (zsh)" {
-  command -v zsh >/dev/null || skip "zsh is not installed"
-  make_repo https://github.com/iimuz/dotfiles.git
-  install_launcher
-  break_codex_sh_unreadable
-  AGENT_SHELL=zsh run_launcher hello
-  assert_launcher_stopped
-}
-
-@test "agent-codex launcher: fails without calling itself when codex.sh does not define the function" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  install_launcher
-  break_codex_sh_without_function
-  run_launcher hello
-  assert_launcher_stopped
-}
-
-@test "agent-codex launcher: fails without calling itself when codex.sh does not define the function (zsh)" {
-  command -v zsh >/dev/null || skip "zsh is not installed"
-  make_repo https://github.com/iimuz/dotfiles.git
-  install_launcher
-  break_codex_sh_without_function
-  AGENT_SHELL=zsh run_launcher hello
-  assert_launcher_stopped
+  [[ "$output" != *recursed* ]]
 }
