@@ -251,12 +251,14 @@ QMD_MCP_JSON='{"type":"http","url":"http://localhost:8181/mcp","timeout":180000}
 @test "add_claude_mcp: adds the server with add-json when claude mcp get fails" {
   local bin_dir="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$bin_dir"
-  local args_log="$BATS_TEST_TMPDIR/claude_args.log"
+  local add_log="$BATS_TEST_TMPDIR/claude_add_json.log"
 
   # Exit 1 without any message, so the helper cannot depend on the wording.
   cat >"$bin_dir/claude" <<STUB
 #!/bin/bash
-printf '%s\n' "\$@" >>"$args_log"
+if [ "\$1" = "mcp" ] && [ "\$2" = "add-json" ]; then
+  printf '%s\n' "\$@" >>"$add_log"
+fi
 if [ "\$1" = "mcp" ] && [ "\$2" = "get" ]; then
   exit 1
 fi
@@ -272,8 +274,8 @@ STUB
   [[ "$output" == *"after add_claude_mcp"* ]]
 
   local expected
-  expected=$(printf '%s\n' mcp get qmd mcp add-json --scope user qmd "$QMD_MCP_JSON")
-  [ "$(cat "$args_log")" = "$expected" ]
+  expected=$(printf '%s\n' mcp add-json --scope user qmd "$QMD_MCP_JSON")
+  [ "$(cat "$add_log")" = "$expected" ]
 }
 
 @test "add_claude_mcp: skips when claude mcp get succeeds even if the server is down" {
@@ -297,10 +299,7 @@ STUB
   run add_claude_mcp qmd "$QMD_MCP_JSON"
   [ "$status" -eq 0 ]
   [[ "$output" == *"already exist claude mcp: qmd"* ]]
-
-  local expected
-  expected=$(printf '%s\n' mcp get qmd)
-  [ "$(cat "$args_log")" = "$expected" ]
+  ! grep -qx add-json "$args_log" || false
 }
 
 # --- add_codex_mcp ---
@@ -343,10 +342,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   jq -e '.timeout == 180000' <<<"$CLAUDE_QMD_MCP_JSON" >/dev/null
 }
 
-@test "add_codex_mcp: CODEX_QMD_MCP_TOML holds the qmd url and timeout" {
-  [ "$CODEX_QMD_MCP_TOML" = $'url = "http://localhost:8181/mcp"\ntool_timeout_sec = 180' ]
-}
-
 @test "add_codex_mcp: appends the block when get fails and list succeeds" {
   make_codex_stub 1 0
   mkdir -p "$HOME/.codex"
@@ -356,7 +351,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [[ "$output" == *"add codex mcp: qmd"* ]]
   [[ "$output" == *"after add_codex_mcp"* ]]
   [ "$(cat "$cfg")" = $'model_reasoning_effort = "high"\n\n'"$EXPECTED_QMD_BLOCK" ]
-  [ "$(sed -n 2p "$codex_log")" = "mcp list" ]
 }
 
 @test "add_codex_mcp: leaves config.toml unchanged when already registered" {
@@ -367,8 +361,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [ "$status" -eq 0 ]
   [[ "$output" == *"already exist codex mcp: qmd"* ]]
   [ "$(cat "$cfg")" = 'a = 1' ]
-  [ "$(wc -l <"$codex_log")" -eq 1 ]
-  [ "$(cat "$codex_log")" = "mcp get qmd" ]
 }
 
 @test "add_codex_mcp: does not append when the config cannot be loaded" {

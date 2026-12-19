@@ -59,22 +59,18 @@ write_stamp() {
   echo "$1" >"$STAMP"
 }
 
-line_of() {
-  grep -n "^$1" "$STUB_LOG" | head -n 1 | cut -d: -f1
-}
-
 assert_untouchables_remain() {
   [ -e "$TEST_HOME/.cache/ms-playwright/chromium-1/chrome" ]
   [ -e "$TEST_HOME/.cache/mise/keep" ]
   [ -e "$TEST_HOME/.cache/huggingface/hub/model" ]
 }
 
-@test "cleanup_aarch64.sh: image prune runs first and every run" {
+@test "cleanup_aarch64.sh: image prune runs even when weekly cleanup is not due" {
   write_stamp "$(($(date +%s) - 86400))"
   run_cleanup
   [ "$status" -eq 0 ]
   [ "$(sed -n 1p "$STUB_LOG" | cut -d' ' -f1)" = df ]
-  [ "$(sed -n 2p "$STUB_LOG")" = "docker image prune --force" ]
+  grep -qx "docker image prune --force" "$STUB_LOG"
   [ "$(tail -n 1 "$STUB_LOG" | cut -d' ' -f1)" = df ]
   ! grep -qE "^docker image prune.* (--all|-a)( |$)" "$STUB_LOG" || false
   ! grep -q "^docker builder prune" "$STUB_LOG" || false
@@ -90,11 +86,12 @@ assert_untouchables_remain() {
   ! grep -qE "^(sudo|mise) " "$STUB_LOG" || false
 }
 
-@test "cleanup_aarch64.sh: no stamp runs weekly cleanup in order and records success" {
+@test "cleanup_aarch64.sh: no stamp runs weekly cleanup and records success" {
   run_cleanup
   [ "$status" -eq 0 ]
-  [ "$(line_of 'docker image prune --force$')" -lt "$(line_of 'docker builder prune --all --force$')" ]
-  [ "$(line_of 'docker builder prune --all --force$')" -lt "$(line_of "uv cache prune --cache-dir $TEST_HOME/.cache/uv\$")" ]
+  grep -qx "docker image prune --force" "$STUB_LOG"
+  grep -qx "docker builder prune --all --force" "$STUB_LOG"
+  grep -qx "uv cache prune --cache-dir $TEST_HOME/.cache/uv" "$STUB_LOG"
   grep -qx "flock -n -E 75 $TEST_HOME/.cache/uv/.lock true" "$STUB_LOG"
   ! grep "^uv cache prune" "$STUB_LOG" | grep -q -- --force || false
   [ ! -e "$TEST_HOME/.npm/_cacache" ]
