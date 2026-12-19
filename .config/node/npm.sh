@@ -48,13 +48,3 @@ _change_default_npm_directory "${BASH_SOURCE:-$0}"
 
 #=== npmのglobalインストールの先をbinに追加
 export PATH=${NPM_USER_PREFIX}/bin:$PATH
-
-# === safe-chain setup
-# safe-chain がインストール済みで、.zshrc に設定がなければ setup を実行
-if type safe-chain >/dev/null 2>&1; then
-  if ! grep -q "safe-chain" "${HOME}/.zshrc" 2>/dev/null; then
-    safe-chain setup --include-python
-    # 現在のセッションでも有効化
-    [ -f "${HOME}/.safe-chain/scripts/safe-chain.zsh" ] && source "${HOME}/.safe-chain/scripts/safe-chain.zsh"
-  fi
-fi
