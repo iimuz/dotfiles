@@ -49,11 +49,17 @@ write_stamp() {
   echo "$1" >"$STAMP"
 }
 
-@test "update_mac.sh: runs updates and every-run cleanup" {
+line_of() {
+  grep -n "^$1" "$STUB_LOG" | head -n 1 | cut -d: -f1
+}
+
+@test "update_mac.sh: runs updates and every-run cleanup in order" {
   write_stamp "$(($(date +%s) - 86400))"
   run_update
   [ "$status" -eq 0 ]
   [ "$(sed -n 1p "$STUB_LOG" | cut -d' ' -f1)" = df ]
+  [ "$(line_of 'brew update ')" -lt "$(line_of 'brew upgrade ')" ]
+  [ "$(line_of 'brew upgrade ')" -lt "$(line_of 'brew bundle cleanup ')" ]
   [ "$(tail -n 1 "$STUB_LOG" | cut -d' ' -f1)" = df ]
   grep -qx "brew update MISE_CACHE_DIR= GOMODCACHE=" "$STUB_LOG"
   grep -qx "brew upgrade MISE_CACHE_DIR= GOMODCACHE=" "$STUB_LOG"
