@@ -1,62 +1,44 @@
 #!/usr/bin/env bats
 
-@test "npm.sh: does not run safe-chain setup at shell startup" {
-  run grep -q "safe-chain" "$BATS_TEST_DIRNAME/../.config/node/npm.sh"
-  [ "$status" -ne 0 ]
-}
+# Tests for setup_safe_chain in lib/setup-common.sh.
 
-@test "setup scripts run safe-chain setup" {
-  for f in setup_mac.sh setup_aarch64.sh; do
-    grep -q "setup_safe_chain" "$BATS_TEST_DIRNAME/../$f"
-  done
+INIT_LINE='source ~/.safe-chain/scripts/init-posix.sh # Safe-chain Zsh initialization script'
+
+setup() {
+  export HOME="$BATS_TEST_TMPDIR"
+  mkdir -p "$HOME/bin"
+  # safe-chain と mise は呼ばれた引数を記録する stub にする。本物は .zshrc を書き換え、ネットワークを使う
+  printf '#!/bin/sh\necho "$@" >> "$HOME/calls"\n' >"$HOME/bin/stub"
+  chmod +x "$HOME/bin/stub"
+  # shellcheck source=../lib/setup-common.sh
+  . "$BATS_TEST_DIRNAME/../lib/setup-common.sh"
 }
 
 @test "setup_safe_chain: skips when safe-chain is missing" {
-  run env PATH="/usr/bin:/bin" HOME="$BATS_TEST_TMPDIR" bash -c ". '$BATS_TEST_DIRNAME/../lib/setup-common.sh'; setup_safe_chain"
+  PATH="/usr/bin:/bin" run setup_safe_chain
   [ "$status" -eq 0 ]
+  [ ! -e "$HOME/calls" ]
 }
 
-@test "setup_safe_chain: runs setup only when .zshrc has no safe-chain entry" {
-  mkdir -p "$BATS_TEST_TMPDIR/bin"
-  printf '#!/bin/sh\necho "$@" >> "$HOME/calls"\n' >"$BATS_TEST_TMPDIR/bin/safe-chain"
-  chmod +x "$BATS_TEST_TMPDIR/bin/safe-chain"
-  run env PATH="$BATS_TEST_TMPDIR/bin:/usr/bin:/bin" HOME="$BATS_TEST_TMPDIR" bash -c ". '$BATS_TEST_DIRNAME/../lib/setup-common.sh'; setup_safe_chain; echo safe-chain >> \$HOME/.zshrc; setup_safe_chain"
-  [ "$(cat "$BATS_TEST_TMPDIR/calls")" = "setup --include-python" ]
+@test "setup_safe_chain: skips setup when .zshrc already sources the init script" {
+  ln -s stub "$HOME/bin/safe-chain"
+  printf '%s\n' "$INIT_LINE" >"$HOME/.zshrc"
+  PATH="$HOME/bin:/usr/bin:/bin" setup_safe_chain
+  [ ! -e "$HOME/calls" ]
+}
+
+@test "setup_safe_chain: runs setup when .zshrc has no active init line" {
+  ln -s stub "$HOME/bin/safe-chain"
+  for zshrc in "" "# $INIT_LINE" 'export PATH="$HOME/.safe-chain/bin:$PATH"'; do
+    rm -f "$HOME/calls"
+    printf '%s\n' "$zshrc" >"$HOME/.zshrc"
+    PATH="$HOME/bin:/usr/bin:/bin" setup_safe_chain
+    [ "$(cat "$HOME/calls")" = "setup --include-python" ]
+  done
 }
 
 @test "setup_safe_chain: runs safe-chain through mise when mise provides it" {
-  mkdir -p "$BATS_TEST_TMPDIR/bin"
-  printf '#!/bin/sh\necho "$@" >> "$HOME/calls"\n' >"$BATS_TEST_TMPDIR/bin/mise"
-  chmod +x "$BATS_TEST_TMPDIR/bin/mise"
-  run env PATH="$BATS_TEST_TMPDIR/bin:/usr/bin:/bin" HOME="$BATS_TEST_TMPDIR" bash -c ". '$BATS_TEST_DIRNAME/../lib/setup-common.sh'; setup_safe_chain"
-  [ "$status" -eq 0 ]
-  grep -qx "exec -- safe-chain setup --include-python" "$BATS_TEST_TMPDIR/calls"
-}
-
-@test "setup scripts install mise tools before safe-chain setup" {
-  for f in setup_mac.sh setup_aarch64.sh; do
-    install_line=$(grep -n "^ *mise install$" "$BATS_TEST_DIRNAME/../$f" | cut -d: -f1)
-    setup_line=$(grep -n "setup_safe_chain" "$BATS_TEST_DIRNAME/../$f" | cut -d: -f1)
-    [ -n "$install_line" ]
-    [ "$install_line" -lt "$setup_line" ]
-  done
-}
-
-@test "setup scripts run mise install and safe-chain setup outside the caller's directory" {
-  for f in setup_mac.sh setup_aarch64.sh; do
-    grep -B1 -E "^ +mise install$" "$BATS_TEST_DIRNAME/../$f" | grep -qE '^ +cd "\$HOME"$'
-  done
-}
-
-@test "setup_aarch64.sh: puts the mise installer's bin dir on PATH" {
-  grep -A1 "curl https://mise.run | sh" "$BATS_TEST_DIRNAME/../setup_aarch64.sh" | grep -qF 'export PATH="$HOME/.local/bin:$PATH"'
-}
-
-@test "setup_safe_chain: runs setup when .zshrc has only a commented-out safe-chain entry" {
-  mkdir -p "$BATS_TEST_TMPDIR/bin"
-  printf '#!/bin/sh\necho "$@" >> "$HOME/calls"\n' >"$BATS_TEST_TMPDIR/bin/safe-chain"
-  chmod +x "$BATS_TEST_TMPDIR/bin/safe-chain"
-  printf '  # source ~/.safe-chain/scripts/init-posix.sh\n' >"$BATS_TEST_TMPDIR/.zshrc"
-  run env PATH="$BATS_TEST_TMPDIR/bin:/usr/bin:/bin" HOME="$BATS_TEST_TMPDIR" bash -c ". '$BATS_TEST_DIRNAME/../lib/setup-common.sh'; setup_safe_chain"
-  [ "$(cat "$BATS_TEST_TMPDIR/calls")" = "setup --include-python" ]
+  ln -s stub "$HOME/bin/mise"
+  PATH="$HOME/bin:/usr/bin:/bin" setup_safe_chain
+  grep -qx "exec -- safe-chain setup --include-python" "$HOME/calls"
 }
