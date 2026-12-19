@@ -36,7 +36,8 @@ function _change_default_npm_directory() {
   local script_path="$1"
   if [ -L "$script_path" ]; then script_path=$(readlink -f "$script_path"); fi
   script_path=$(
-    cd "$(dirname "$script_path")" || return
+    # cd に失敗したときは、今のディレクトリの npmrc を使う
+    cd "$(dirname "$script_path")" || true
     pwd
   )
 

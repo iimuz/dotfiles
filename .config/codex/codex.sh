@@ -1,3 +1,4 @@
+# shellcheck shell=bash # bash と zsh の両方から source されるので shebang を持たない
 # codex は -C/--cd のディレクトリで作業するので、名義もそのディレクトリの origin で決める。
 # Usage: _agent_codex_target_dir <default_dir> <codex args...>
 function _agent_codex_target_dir() {
