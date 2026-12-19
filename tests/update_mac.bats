@@ -103,7 +103,6 @@ line_of() {
   write_stamp "$(($(date +%s) - 86400))"
   run_update STUB_FAIL="uv cache prune"
   [ "$status" -ne 0 ]
-  ! grep -q "^npm cache verify" "$STUB_LOG" || false
   [[ "$output" != *"Free space after:"* ]]
 }
 

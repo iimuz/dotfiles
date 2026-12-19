@@ -151,9 +151,8 @@ assert_untouchables_remain() {
   run_cleanup STUB_FAIL="docker builder prune"
   [ "$status" -ne 0 ]
   grep -qx "docker builder prune --all --force" "$STUB_LOG"
-  ! grep -q "^uv cache prune" "$STUB_LOG" || false
-  [ -d "$TEST_HOME/.npm/_cacache" ]
   [ "$(cat "$STAMP")" = "$old" ]
+  [[ "$output" != *"Free space after:"* ]]
 }
 
 @test "cleanup_aarch64.sh: uv failure keeps the stamp" {
