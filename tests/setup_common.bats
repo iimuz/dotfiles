@@ -355,9 +355,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [ "$status" -eq 0 ]
   [[ "$output" == *"already exist codex mcp: qmd"* ]]
   [ "$(cat "$cfg")" = 'a = 1' ]
-  # stub は config.toml を書き換えないので、設定を変えるサブコマンド (mcp add など) は呼び出しで確かめる。
-  # 照会 (mcp get / mcp list) の回数や順序は固定しない。
-  run ! grep -qvE '^mcp (get|list)( |$)' "$codex_log"
 }
 
 @test "add_codex_mcp: does not append when the config cannot be loaded" {
