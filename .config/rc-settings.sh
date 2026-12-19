@@ -3,10 +3,14 @@
 # スクリプトパスの特定
 # zsh: $0 is the sourced file path (unlike bash where $0 is the shell name)
 # bash: ${BASH_SOURCE[0]} is the sourced file path
-if [ -n "$ZSH_VERSION" ]; then
-  _DOTFILES_CONFIG_DIR="$(cd "$(dirname "$0")" && pwd)"
-else
-  _DOTFILES_CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# zsh aborts a sourced file on assigning to a readonly variable, so re-sourcing must skip it.
+if [ -z "${_DOTFILES_CONFIG_DIR:-}" ]; then
+  if [ -n "$ZSH_VERSION" ]; then
+    _DOTFILES_CONFIG_DIR="$(cd "$(dirname "$0")" && pwd)"
+  else
+    _DOTFILES_CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  fi
+  readonly _DOTFILES_CONFIG_DIR
 fi
 
 # shell設定
