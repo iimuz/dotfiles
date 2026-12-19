@@ -262,8 +262,8 @@ function setup_safe_chain() {
   else
     return 0
   fi
-  # コメントアウトされた行は設定済みと見なさない
-  if ! grep -qE '^[^#]*safe-chain' "$HOME/.zshrc" 2>/dev/null; then
+  # setup が書く初期化スクリプトの source 行だけを設定済みと見なす。コメントアウトした行と PATH だけを足す行は除く
+  if ! grep -qE '^[^#]*safe-chain/scripts/' "$HOME/.zshrc" 2>/dev/null; then
     "${cmd[@]}" setup --include-python
   fi
 }
