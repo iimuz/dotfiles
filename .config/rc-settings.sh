@@ -18,7 +18,6 @@ fi
 . "$_DOTFILES_CONFIG_DIR/bash/aliases.sh"
 . "$_DOTFILES_CONFIG_DIR/bash/command.sh"
 . "$_DOTFILES_CONFIG_DIR/bash/path-settings.sh"
-. "$_DOTFILES_CONFIG_DIR/bash/x11.sh"
 . "$_DOTFILES_CONFIG_DIR/bash/xdg-base.sh"
 if [ -n "$ZSH_VERSION" ]; then . "$_DOTFILES_CONFIG_DIR/zsh/zsh-settings.sh"; fi
 

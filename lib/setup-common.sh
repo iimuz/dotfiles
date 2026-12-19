@@ -249,3 +249,17 @@ function refuse_linked_worktree() {
   echo "primary checkout: ${common_dir%/*}" >&2
   return 1
 }
+
+# safe-chain の setup が書く初期化スクリプトの source 行が、引数のファイルにあるかを返す。
+# コメントアウトした行と、PATH だけを足す行は設定済みと見なさない
+function has_safe_chain_init() {
+  grep -qE '^[^#]*safe-chain/scripts/' "$1" 2>/dev/null
+}
+
+# safe-chain の setup は .zshrc を書き換えるので、シェルの起動時ではなく setup スクリプトから呼ぶ。
+# safe-chain は mise が入れ、setup スクリプトは mise を activate しないので mise exec で実行する。
+# -C は、呼び出し元のディレクトリにある未信頼の mise.toml を読ませないために付ける
+function setup_safe_chain() {
+  if has_safe_chain_init "$HOME/.zshrc"; then return 0; fi
+  mise -C "$HOME" exec -- safe-chain setup --include-python
+}

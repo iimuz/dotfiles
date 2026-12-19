@@ -45,7 +45,11 @@ sudo apt-get install -y --no-install-recommends libvulkan-dev glslc vulkan-tools
 set_bashrc "$CONFIG_PATH/rc-settings.sh"
 
 # === [mise](https://github.com/jdx/mise)
-if ! type mise >/dev/null 2>&1; then curl https://mise.run | sh; fi
+# インストーラーは mise を ~/.local/bin に置くが、新しい環境ではまだ PATH に無い
+if ! type mise >/dev/null 2>&1; then
+  curl https://mise.run | sh
+  export PATH="$HOME/.local/bin:$PATH"
+fi
 if type mise >/dev/null 2>&1; then
   create_symlink "$SCRIPT_DIR/.config/mise/config-common.toml" "$HOME/.config/mise/config.toml"
   create_symlink "$SCRIPT_DIR/.config/mise/config-linux.toml" "$HOME/.config/mise/config.local.toml"
@@ -53,7 +57,11 @@ if type mise >/dev/null 2>&1; then
   if [ "$(readlink "$HOME/.config/mise/config.toml")" != "$SCRIPT_DIR/.config/mise/config-common.toml" ]; then
     echo "WARNING: ~/.config/mise/config.toml does not link to config-common.toml; remove it and rerun" >&2
   fi
+  # 呼び出し元のディレクトリにある未信頼の mise.toml を読ませず、グローバルの設定だけでツールを解決する
+  mise -C "$HOME" install
 fi
+# === safe-chain
+if type mise >/dev/null 2>&1; then setup_safe_chain; fi
 
 # === agents
 create_symlink "$SCRIPT_DIR/.config/agents" "$HOME/.config/agents"
