@@ -70,22 +70,18 @@ function set_bashrc() {
   local -r filename="$1"
 
   if [[ "$SHELL" == *zsh* ]]; then
-    # zshを利用しているので設定ファイルが異なる
     local -r rcfile="$HOME/.zshrc"
   else
-    # bashを想定している
     local -r rcfile="$HOME/.bashrc"
   fi
 
-  # if setting exits in rc file, do nothing.
-  if grep -qF -- "$filename" "$rcfile" >/dev/null 2>&1; then
+  if grep -qF -- "$filename" "$rcfile" 2>/dev/null; then
     echo "already setting in $rcfile: $filename"
     return 0
   fi
 
-  # Add file path.
   echo "set load setting in $rcfile: $filename"
-  echo -e "if [ -f \"${filename}\" ]; then . \"${filename}\"; fi\n" >>"$rcfile"
+  printf 'if [ -f "%s" ]; then . "%s"; fi\n\n' "$filename" "$filename" >>"$rcfile"
 }
 
 # Register an MCP server at Claude Code user scope unless it already exists.
@@ -106,8 +102,10 @@ function add_claude_mcp() {
   claude mcp add-json --scope user "$name" "$json"
 }
 
-# rerank を使う検索は既定の 60 秒を超えるので、timeout を延ばす。
-CODEX_QMD_MCP_TOML=$'url = "http://localhost:8181/mcp"\ntool_timeout_sec = 180'
+# rerank を使う検索は既定の 60 秒を超えるので、Claude と Codex のどちらも timeout を延ばす。
+QMD_MCP_URL="http://localhost:8181/mcp"
+CLAUDE_QMD_MCP_JSON='{"type":"http","url":"'$QMD_MCP_URL'","timeout":180000}'
+CODEX_QMD_MCP_TOML=$'url = "'$QMD_MCP_URL$'"\ntool_timeout_sec = 180'
 
 # Codex が知らない MCP サーバーだけを ~/.codex/config.toml に登録する。
 # Usage: add_codex_mcp <name> <toml_body>
