@@ -2,8 +2,6 @@
 #
 # Linux (aarch64) のパッケージとツールを更新し、不要なファイルを掃除する。
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
-
 # 無効な snap の判定は Notes 列だけで行う。名前に disabled を含む snap を消さないため。
 list_disabled_snaps() {
   awk 'NR > 1 && $NF ~ /(^|,)disabled(,|$)/ { print $1, $3 }'
@@ -15,6 +13,8 @@ list_disabled_snaps() {
 # source した側のシェルにオプションを残さないよう、ガードの後で設定する。
 set -eu
 set -o pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
 # mise は今のディレクトリの mise.toml からツールを解決する。
 # 呼び出し元に未インストールのバージョンを固定したものや未信頼のものがあると、更新が止まるため。
