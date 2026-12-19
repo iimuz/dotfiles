@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # Resolve the directory of this script
-readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly SCRIPT_DIR
 
 if ! type python3 >/dev/null 2>&1; then
   printf '%s\n' "Error: python3 is required but was not found in PATH." >&2

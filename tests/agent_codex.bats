@@ -23,6 +23,7 @@ STUB
   mkdir -p "$WORK"
   export STUB_BOT_DIR="$WORK"
   source "$CODEX_SH"
+  # shellcheck disable=SC2329 # スクリプトが呼ぶ codex の代わりに定義する
   codex() {
     echo "inside=${GH_CONFIG_DIR:-}/${AWS_ACCESS_KEY_ID-unset}/${AWS_CONFIG_FILE:+set}"
     printf 'arg=<%s>\n' "$@"

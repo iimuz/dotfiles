@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2030,SC2031,SC2016 # bats の各 test は別 process で動くので、test をまたいだ変数の変更は起きない。SC2016 は、子 shell に渡す script を単引用符で書くため
 
 # Tests for lib/setup-common.sh shared helper functions.
 

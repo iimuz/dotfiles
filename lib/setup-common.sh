@@ -104,7 +104,10 @@ function add_claude_mcp() {
 
 # rerank を使う検索は既定の 60 秒を超えるので、Claude と Codex のどちらも timeout を延ばす。
 QMD_MCP_URL="http://localhost:8181/mcp"
+# source した側が使う定数
+# shellcheck disable=SC2034
 CLAUDE_QMD_MCP_JSON='{"type":"http","url":"'$QMD_MCP_URL'","timeout":180000}'
+# shellcheck disable=SC2034
 CODEX_QMD_MCP_TOML=$'url = "'$QMD_MCP_URL$'"\ntool_timeout_sec = 180'
 
 # Codex が知らない MCP サーバーだけを ~/.codex/config.toml に登録する。

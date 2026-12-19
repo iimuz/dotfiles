@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2119,SC2120 # run_hook の引数は env への追加の環境変数で省略できる
 
 # Tests for .config/agents/hooks/aws-config.sh.
 

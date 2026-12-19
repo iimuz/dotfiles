@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # 子 shell に渡す script を単引用符で書くため
 
 # Tests for the GH_CONFIG_DIR line in mise.toml.
 
@@ -15,7 +16,7 @@ setup() {
   # mise は MISE_TRUSTED_CONFIG_PATHS で信頼した設定も state のディレクトリに記録する。
   # 一時のディレクトリに向け、利用者の state を汚さず、home に書けない sandbox の中でも動くようにする。
   export MISE_STATE_DIR="$BATS_TEST_TMPDIR/state"
-  cd "$PROJ"
+  cd "$PROJ" || return
 }
 
 gh_config_dir() {

@@ -4,5 +4,6 @@
 
 # 第一引数に渡したパス文字列をPATHから削除する。
 function remove_path() {
-  export PATH=$(echo -n $PATH | awk -v RS=: -v ORS=: '$0 != "'$1'"' | sed 's/:$//')
+  PATH=$(echo -n "$PATH" | awk -v RS=: -v ORS=: '$0 != "'"$1"'"' | sed 's/:$//')
+  export PATH
 }
