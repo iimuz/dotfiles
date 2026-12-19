@@ -6,6 +6,5 @@
 return {
 	"Bekaboo/dropbar.nvim",
 	event = { "BufReadPost", "BufNewFile" },
-	dependencies = {},
 	opts = {},
 }

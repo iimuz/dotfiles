@@ -1,0 +1,37 @@
+"""nvim の <Leader> キーの割り当てが、ファイルをまたいで重ならないことを確かめる。"""
+
+import re
+from collections import defaultdict
+from pathlib import Path
+
+NVIM = Path(__file__).resolve().parent.parent / ".config" / "nvim"
+# lhs は <Leader> の部分だけ大小文字を区別しない (後続のキーは区別する)
+KEY = re.compile(r'"(?i:<leader>)([^"]+)"')
+
+
+def collisions(files: dict[str, str]) -> dict[str, list[str]]:
+    seen: dict[str, set[str]] = defaultdict(set)
+    for name, text in files.items():
+        for line in text.splitlines():
+            if line.lstrip().startswith("--"):
+                continue
+            for rest in KEY.findall(line):
+                seen[rest].add(name)
+    # 同じファイル内の重複は、モードだけが違う割り当てなので許す
+    return {f"<Leader>{k}": sorted(v) for k, v in seen.items() if len(v) > 1}
+
+
+def test_collisions_match_leader_in_any_case() -> None:
+    files = {
+        "a.lua": '{ "<leader>wp", desc = "a" }',
+        "b.lua": 'vim.keymap.set("n", "<LEADER>wp", f)',
+        "c.lua": '{ "<Leader>wP", desc = "c" }',
+    }
+    assert collisions(files) == {"<Leader>wp": ["a.lua", "b.lua"]}
+
+
+def test_leader_keys_are_unique() -> None:
+    files = {
+        str(path.relative_to(NVIM)): path.read_text() for path in sorted(NVIM.glob("lua/**/*.lua"))
+    }
+    assert collisions(files) == {}

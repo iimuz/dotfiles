@@ -7,13 +7,12 @@
 --
 -- - 各pluginのshortcut keyは、pluginの設定ファイルに記載する。
 -- - groupおよびtopのshortcut keyは、ここに記載する。
--- - descriptionには、"⭐︎"を付けることでTelescopeで検索した時に優先して表示される。
+-- - descriptionに"⭐︎"を付けると、<Leader>P のキーマップ検索で絞り込まれる候補に入る。
 
 return {
 	"folke/which-key.nvim",
 	event = "VeryLazy",
 	init = function()
-		vim.o.timeout = true
 		vim.o.timeoutlen = 300
 	end,
 	config = function()

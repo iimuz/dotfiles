@@ -1,9 +1,5 @@
 -- nvim-treesitter
 -- see: <https://github.com/nvim-treesitter/nvim-treesitter>
---
--- main ブランチは完全な非互換リライト (Neovim 0.12+ 必須)。
--- ensure_installed, require("nvim-treesitter.configs").setup() は廃止。
--- highlight/indent は FileType autocmd で有効化する。
 
 local parsers = {
 	"bash",
