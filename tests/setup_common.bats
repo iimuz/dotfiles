@@ -285,7 +285,7 @@ STUB
 
   cat >"$bin_dir/claude" <<STUB
 #!/bin/bash
-printf '%s\n' "\$@" >>"$args_log"
+printf '%s\n' "\$*" >>"$args_log"
 if [ "\$1" = "mcp" ] && [ "\$2" = "get" ]; then
   echo "qmd:"
   echo "  Scope: User config (available in all your projects)"
@@ -299,7 +299,8 @@ STUB
   run add_claude_mcp qmd "$QMD_MCP_JSON"
   [ "$status" -eq 0 ]
   [[ "$output" == *"already exist claude mcp: qmd"* ]]
-  ! grep -qx add-json "$args_log" || false
+  # stub は設定を持たないので、設定を変えるサブコマンド (mcp add-json、mcp remove など) は呼び出しで確かめる。
+  run ! grep -qvE '^mcp (get|list)( |$)' "$args_log"
 }
 
 # --- add_codex_mcp ---
