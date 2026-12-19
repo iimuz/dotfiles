@@ -131,11 +131,12 @@ if [ -n "${usage_files:-}" ]; then
   eval "set -- $usage_files"
 else
   files=$({
-    git -c core.quotePath=false ls-files -co --exclude-standard '*.sh' '*.bash' '*.bats'
+    # -z でないと " や \ を含むパスは core.quotePath=false でも引用されて出てくる
+    git ls-files -z -co --exclude-standard '*.sh' '*.bash' '*.bats' | tr '\0' '\n'
     # 拡張子の無い bash / sh のスクリプトは shebang で拾う。.bashrc のように先頭のドットは拡張子とみなさない
-    git -c core.quotePath=false ls-files -co --exclude-standard | grep -Ev '(^|/)[^/]+\.[^/]+$' |
+    git ls-files -z -co --exclude-standard | tr '\0' '\n' | grep -Ev '(^|/)[^/]+\.[^/]+$' |
       while IFS= read -r f; do
-        [ -f "$f" ] && head -n 1 "$f" | grep -Eq '^#!.*[ /](ba)?sh( |$)' && printf '%s\n' "$f"
+        [ -f "$f" ] && head -n 1 "$f" | grep -Eq '^#!.*[[:space:]/](ba)?sh([[:space:]]|$)' && printf '%s\n' "$f"
       done
   } | while IFS= read -r f; do
     # 削除をステージする前の追跡済みファイルも一覧に残るので、作業ツリーにあるものに絞る

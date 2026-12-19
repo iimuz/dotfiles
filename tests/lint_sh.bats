@@ -33,9 +33,24 @@ lint() {
 }
 
 @test "lint:sh: passes a file name with a space as one argument" {
-  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  true\n}\n' >"demo case.bats"
+  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  echo $1\n}\n' >"demo case.bats"
   lint
-  [ "$status" -eq 0 ]
+  [ "$status" -ne 0 ]
+  [[ "$stderr$output" == *"demo case.bats"*SC2086* ]]
+}
+
+@test "lint:sh: checks a file name that git would quote" {
+  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  echo $1\n}\n' >'demo"case.bats'
+  lint
+  [ "$status" -ne 0 ]
+  [[ "$stderr$output" == *'demo"case.bats'*SC2086* ]]
+}
+
+@test "lint:sh: picks up a shebang that separates env and bash with a tab" {
+  printf '#!/usr/bin/env\tbash\necho $1\n' >script
+  lint
+  [ "$status" -ne 0 ]
+  [[ "$stderr$output" == *SC2086* ]]
 }
 
 @test "lint:sh: checks an extensionless dotfile by its shebang" {
