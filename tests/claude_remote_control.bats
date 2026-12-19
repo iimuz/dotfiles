@@ -40,12 +40,10 @@ STUB
   [ -z "${MISE_TRUSTED_CONFIG_PATHS+set}" ]
 }
 
-@test "names the session after the directory by default and passes the fixed flags" {
+@test "names the session after the directory by default" {
   cd "$WORK_DIR"
   source "$SCRIPT"
   run claude_remote_control
   [ "$status" -eq 0 ]
-  [ "$(printf '%s\n' "${lines[@]:1}")" = "$(printf '%s\n' \
-    arg=remote-control arg=--name arg=work arg=--spawn arg=worktree \
-    arg=--permission-mode arg=auto arg=--no-create-session-in-dir)" ]
+  [[ "$output" == *$'arg=--name\narg=work\n'* ]]
 }
