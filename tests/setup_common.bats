@@ -337,6 +337,12 @@ run_add_codex_mcp() {
 
 EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_timeout_sec = 180'
 
+@test "setup-common.sh: CLAUDE_QMD_MCP_JSON points Claude at qmd with a 180s timeout" {
+  [ "$(jq -r .type <<<"$CLAUDE_QMD_MCP_JSON")" = http ]
+  [ "$(jq -r .url <<<"$CLAUDE_QMD_MCP_JSON")" = http://localhost:8181/mcp ]
+  jq -e '.timeout == 180000' <<<"$CLAUDE_QMD_MCP_JSON" >/dev/null
+}
+
 @test "add_codex_mcp: CODEX_QMD_MCP_TOML holds the qmd url and timeout" {
   [ "$CODEX_QMD_MCP_TOML" = $'url = "http://localhost:8181/mcp"\ntool_timeout_sec = 180' ]
 }
