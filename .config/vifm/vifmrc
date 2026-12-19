@@ -99,6 +99,7 @@ fileviewer {*.tar,*.tar.bz2,*.tbz2,*.tgz,*.tar.gz,*.tar.xz,*.txz,*.tar.zst,
          \ tar -tf %f
 filetype *.bz2 bzip2 -d %f
 filetype *.gz gunzip %f
+filetype *.rar unrar x -y -c- -ad %f %s
 
 filetype *.dmg,*.img,*.pkg $VIFM_OPEN %f
 filetype {*.odt,*.doc,*.docx,*.xls,*.xlsx,*.odp,*.pptx,*.ppt},
