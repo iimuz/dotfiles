@@ -1,4 +1,5 @@
-
-# rc ファイルと test は、実行時に決まるパスや、利用者の環境にだけあるファイルを source する。
-# shellcheck は解決できず、検査の対象外になるだけなので無効にする。
-disable=SC1090,SC1091
+# rc ファイルと test は source する側のディレクトリからの相対で読むので、そこから解決させて固定パスの誤記を拾う
+external-sources=true
+source-path=SCRIPTDIR
+# 実行時に決まるパスは解決できない
+disable=SC1090
