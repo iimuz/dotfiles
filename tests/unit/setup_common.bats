@@ -58,18 +58,16 @@ setup() {
   [ "$(readlink "$dst")" = "$src" ]
 }
 
-@test "create_symlink: returns 0 and does not modify existing dst" {
-  local src="$BATS_TEST_TMPDIR/src_file"
-  local dst="$BATS_TEST_TMPDIR/existing_dst"
-  echo "content" >"$src"
-  echo "existing" >"$dst"
+@test "create_symlink: returns 0 and does not link into an existing directory at dst" {
+  local src="$BATS_TEST_TMPDIR/src_dir"
+  local dst="$BATS_TEST_TMPDIR/existing_dir"
+  mkdir "$src" "$dst"
 
   run create_symlink "$src" "$dst"
   [ "$status" -eq 0 ]
   [[ "$output" == *"already exist"* ]]
-  # dst is still a regular file, not a symlink
   [ ! -L "$dst" ]
-  [ "$(cat "$dst")" = "existing" ]
+  [ ! -e "$dst/src_dir" ]
 }
 
 # --- apply_claude_settings ---
@@ -191,21 +189,11 @@ run_sync() {
   [ ! -e "$dst/beta" ]
 }
 
-@test "sync_skill_links: removes its own links for names not listed and its own broken links" {
-  make_skill_fixture
-  mkdir -p "$dst"
-  ln -s "$src/beta" "$dst/beta"
-  ln -s "$checkout/x/gone" "$dst/gone"
-  run_sync alpha
-  [ "$status" -eq 0 ]
-  [ ! -L "$dst/beta" ]
-  [ ! -L "$dst/gone" ]
-  [ -d "$src/beta" ]
-}
-
-@test "sync_skill_links: keeps entries setup did not place" {
+@test "sync_skill_links: removes only its own links for names not listed and its own broken links" {
   make_skill_fixture
   mkdir -p "$dst" "$BATS_TEST_TMPDIR/elsewhere/orca-cli" "${checkout}2/sib" "$dst/synced" "$dst/playwright-cli"
+  ln -s "$src/beta" "$dst/beta"
+  ln -s "$checkout/x/gone" "$dst/gone"
   ln -s "$BATS_TEST_TMPDIR/elsewhere/orca-cli" "$dst/orca-cli"
   ln -s "$BATS_TEST_TMPDIR/nowhere" "$dst/ext-broken"
   ln -s "${checkout}2/sib" "$dst/sib"
@@ -213,6 +201,9 @@ run_sync() {
   : >"$dst/file.txt"
   run_sync alpha
   [ "$status" -eq 0 ]
+  [ ! -L "$dst/beta" ]
+  [ ! -L "$dst/gone" ]
+  [ -f "$src/beta/SKILL.md" ]
   [ "$(readlink "$dst/orca-cli")" = "$BATS_TEST_TMPDIR/elsewhere/orca-cli" ]
   [ "$(readlink "$dst/ext-broken")" = "$BATS_TEST_TMPDIR/nowhere" ]
   [ "$(readlink "$dst/sib")" = "${checkout}2/sib" ]
@@ -223,18 +214,6 @@ run_sync() {
   [ ! -L "$dst/playwright-cli" ]
   [ -f "$dst/file.txt" ]
 }
-
-@test "sync_skill_links: keeps a same-name entry that is not a symlink" {
-  make_skill_fixture
-  mkdir -p "$dst/alpha"
-  : >"$dst/alpha/mine"
-  run_sync alpha
-  [ "$status" -eq 0 ]
-  [ ! -L "$dst/alpha" ]
-  [ -f "$dst/alpha/mine" ]
-  [[ "$output" == *"already exist $dst/alpha"* ]]
-}
-
 @test "sync_skill_links: relinks a same-name broken symlink that points outside the checkout" {
   make_skill_fixture
   mkdir -p "$dst"
@@ -244,8 +223,10 @@ run_sync() {
   [ "$(readlink "$dst/alpha")" = "$src/alpha" ]
 }
 
-@test "sync_skill_links: warns and continues when a listed skill is missing" {
+@test "sync_skill_links: warns, continues, and removes its own link when a listed skill is missing" {
   make_skill_fixture
+  mkdir -p "$dst"
+  ln -s "$src/ghost" "$dst/ghost"
   run_sync ghost alpha
   [ "$status" -eq 0 ]
   [[ "$output" == *"skill not found"* ]]
