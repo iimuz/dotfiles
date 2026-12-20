@@ -7,7 +7,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   local line
-  line="$(grep '^GH_CONFIG_DIR = ' "$BATS_TEST_DIRNAME/../mise.toml")"
+  line="$(grep '^GH_CONFIG_DIR = ' "$BATS_TEST_DIRNAME/../../mise.toml")"
   [ -n "$line" ]
   PROJ="$BATS_TEST_TMPDIR/proj"
   mkdir -p "$PROJ"
@@ -50,7 +50,7 @@ gh_config_dir() {
 }
 
 @test "mise GH_CONFIG_DIR: mise.toml reads .env before the GH_CONFIG_DIR line" {
-  local toml="$BATS_TEST_DIRNAME/../mise.toml" dotenv line
+  local toml="$BATS_TEST_DIRNAME/../../mise.toml" dotenv line
   dotenv="$(grep -n '^_.file = ".env"' "$toml" | cut -d: -f1)"
   line="$(grep -n '^GH_CONFIG_DIR = ' "$toml" | cut -d: -f1)"
   [ -n "$dotenv" ]

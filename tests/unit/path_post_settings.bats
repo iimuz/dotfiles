@@ -2,7 +2,7 @@
 
 # Tests for .config/bash/path-post-settings.sh (bash branch).
 
-SCRIPT="$BATS_TEST_DIRNAME/../.config/bash/path-post-settings.sh"
+SCRIPT="$BATS_TEST_DIRNAME/../../.config/bash/path-post-settings.sh"
 
 setup() {
   # The script calls awk, so its directory must stay in PATH.

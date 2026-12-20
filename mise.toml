@@ -164,7 +164,7 @@ run = "uv run pytest"
 
 [tasks."test:sh"]
 description = "bats でシェルテストを実行"
-run = "bats tests/"
+run = "bats -r tests/"
 
 [tasks.test]
 description = "全テストを実行"

@@ -2,8 +2,8 @@
 
 # Tests for .config/codex/rules/dotfiles.rules.
 
-RULES="$BATS_TEST_DIRNAME/../.config/codex/rules/dotfiles.rules"
-SETTINGS="$BATS_TEST_DIRNAME/../.config/claude/settings.json"
+RULES="$BATS_TEST_DIRNAME/../../.config/codex/rules/dotfiles.rules"
+SETTINGS="$BATS_TEST_DIRNAME/../../.config/claude/settings.json"
 
 setup() {
   command -v codex >/dev/null 2>&1 || skip "codex is not installed"

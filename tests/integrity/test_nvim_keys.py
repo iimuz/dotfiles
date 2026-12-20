@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-NVIM = Path(__file__).resolve().parent.parent / ".config" / "nvim"
+NVIM = Path(__file__).resolve().parents[2] / ".config" / "nvim"
 # lhs は <Leader> の部分だけ大小文字を区別しない (後続のキーは区別する)
 KEY = re.compile(r'"(?i:<leader>)([^"]+)"')
 

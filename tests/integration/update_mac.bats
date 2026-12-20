@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
-  UPDATE_MAC="$BATS_TEST_DIRNAME/../update_mac.sh"
+  UPDATE_MAC="$BATS_TEST_DIRNAME/../../update_mac.sh"
   TEST_HOME="$BATS_TEST_TMPDIR/home"
   STUB_BIN="$BATS_TEST_TMPDIR/bin"
   STUB_LOG="$BATS_TEST_TMPDIR/stub.log"
@@ -69,7 +69,7 @@ write_stamp() {
 
 @test "update_mac.sh: gh extension upgrade runs in the repository" {
   write_stamp "$(date +%s)"
-  repo="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  repo="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   run_update
   [ "$status" -eq 0 ]
   grep -qx "mise exec -- gh extension upgrade --all @ $repo" "$STUB_LOG.pwd"
@@ -78,7 +78,7 @@ write_stamp() {
 @test "update_mac.sh: applies the Claude Code settings in the repository" {
   write_stamp "$(date +%s)"
   ln -s stub "$STUB_BIN/claude"
-  repo="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  repo="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   run_update
   [ "$status" -eq 0 ]
   grep -qx "mise run claude:apply @ $repo" "$STUB_LOG.pwd"

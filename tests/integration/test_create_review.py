@@ -10,7 +10,7 @@ from gh_ops import create_review
 
 _SIG = "<sub>👤 Checked by a human · drafted by an AI agent</sub>"
 _LEGACY_SIG = "<sub>👤 Checked by a human · drafted by Claude Code</sub>"
-_SKILLS = Path(__file__).resolve().parents[1] / ".config" / "agents" / "skills"
+_SKILLS = Path(__file__).resolve().parents[2] / ".config" / "agents" / "skills"
 _COMMENTS = json.dumps([{"path": "a.py", "line": 1, "body": "x"}])
 
 

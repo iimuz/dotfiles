@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
-  UPDATE="$BATS_TEST_DIRNAME/../update_aarch64.sh"
+  UPDATE="$BATS_TEST_DIRNAME/../../update_aarch64.sh"
 }
 
 select_snaps() {

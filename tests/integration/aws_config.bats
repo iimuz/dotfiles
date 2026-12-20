@@ -3,7 +3,7 @@
 
 # Tests for .config/agents/hooks/aws-config.sh.
 
-HOOK="$BATS_TEST_DIRNAME/../.config/agents/hooks/aws-config.sh"
+HOOK="$BATS_TEST_DIRNAME/../../.config/agents/hooks/aws-config.sh"
 
 setup() {
   HOME="$BATS_TEST_TMPDIR/home"

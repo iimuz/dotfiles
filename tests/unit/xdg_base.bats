@@ -3,7 +3,7 @@
 
 # Tests for .config/bash/xdg-base.sh.
 
-SCRIPT="$BATS_TEST_DIRNAME/../.config/bash/xdg-base.sh"
+SCRIPT="$BATS_TEST_DIRNAME/../../.config/bash/xdg-base.sh"
 
 setup() {
   # 実行ユーザーの ~/.local/bin と ~/.local/lib に左右されないようにする

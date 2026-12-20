@@ -3,7 +3,7 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  CLEANUP="$BATS_TEST_DIRNAME/../cleanup_aarch64.sh"
+  CLEANUP="$BATS_TEST_DIRNAME/../../cleanup_aarch64.sh"
   TEST_HOME="$BATS_TEST_TMPDIR/home"
   STUB_BIN="$BATS_TEST_TMPDIR/bin"
   SYS_BIN="$BATS_TEST_TMPDIR/sys"
