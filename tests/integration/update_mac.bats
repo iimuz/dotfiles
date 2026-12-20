@@ -2,6 +2,7 @@
 
 setup() {
   UPDATE_MAC="$BATS_TEST_DIRNAME/../../update_mac.sh"
+  REPO_DIR="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   TEST_HOME="$BATS_TEST_TMPDIR/home"
   STUB_BIN="$BATS_TEST_TMPDIR/bin"
   STUB_LOG="$BATS_TEST_TMPDIR/stub.log"
@@ -53,6 +54,7 @@ write_stamp() {
   run_update
   [ "$status" -eq 0 ]
   grep -q "^brew bundle cleanup .*--no-mas " "$STUB_LOG"
+  grep -q "^brew bundle cleanup .*--file=$REPO_DIR/.config/homebrew/Brewfile " "$STUB_LOG"
   grep -q "^uv cache prune --cache-dir $TEST_HOME/.cache/uv " "$STUB_LOG"
   grep -q "^npm cache verify --cache $TEST_HOME/.cache/npm-arm64 " "$STUB_LOG"
   grep -q "^npm cache verify --cache $TEST_HOME/.npm " "$STUB_LOG"
@@ -65,6 +67,14 @@ write_stamp() {
   [ "$status" -ne 0 ]
   ! grep -q "^npm cache verify" "$STUB_LOG" || false
   [[ "$output" != *"Free space after:"* ]]
+}
+
+@test "update_mac.sh: unresolved script directory stops before updating" {
+  printf '#!/bin/bash\necho /nonexistent\n' >"$STUB_BIN/dirname"
+  chmod +x "$STUB_BIN/dirname"
+  run_update
+  [ "$status" -ne 0 ]
+  ! grep -q "^brew" "$STUB_LOG" || false
 }
 
 assert_weekly_ran() {

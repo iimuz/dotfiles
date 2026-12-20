@@ -93,6 +93,11 @@ record_weekly_cleanup() {
 set -eu
 set -o pipefail
 
+if [ -z "$SCRIPT_DIR" ]; then
+  echo "Cannot resolve the directory of $0" >&2
+  exit 1
+fi
+
 # mise は今のディレクトリの mise.toml からツールを解決する。
 # 呼び出し元に未インストールのバージョンを固定したものや未信頼のものがあると、掃除の前に止まるため。
 cd "$HOME"
