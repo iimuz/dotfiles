@@ -16,28 +16,34 @@ _FAILS_EXPLICITLY = re.compile(r"\|\|\s*false\s*$")
 
 def _shell_code(line: str) -> str:
     code: list[str] = []
-    quote = ""
+    nesting: list[str] = []
     escaped = False
-    for char in line:
+    for i, char in enumerate(line):
+        context = nesting[-1] if nesting else ""
+        was_nested = bool(nesting)
+        is_escape = escaped
         if escaped:
-            code.append("_")
             escaped = False
-        elif char == "\\" and quote != "'":
-            code.append("_")
-            escaped = True
-        elif quote:
-            if char == quote:
-                quote = ""
-                code.append(char)
-            else:
-                code.append("_")
+        elif char == "\\" and context != "'":
+            escaped = is_escape = True
+        elif context == "'":
+            if char == "'":
+                nesting.pop()
+        elif char == "(" and line[i - 1 : i] == "$":
+            nesting.append("(")
+        elif context == '"':
+            if char == '"':
+                nesting.pop()
         elif char in "'\"":
-            quote = char
-            code.append(char)
-        elif char == "#" and (not code or code[-1].isspace()):
+            nesting.append(char)
+        elif context == "(" and char == "(":
+            nesting.append("(")
+        elif context == "(" and char == ")":
+            nesting.pop()
+        elif not context and char == "#" and (not code or code[-1].isspace()):
             break
-        else:
-            code.append(char)
+        on_top_level = not was_nested or not nesting
+        code.append(char if on_top_level and not is_escape else "_")
     return "".join(code)
 
 
@@ -74,6 +80,8 @@ def test_unchecked_test_chains_are_detected() -> None:
             """  [ "$line" = 'source file # comment' ] && [ -f "$target" ] || false""",
             '  [[ "$output" == *"] && [ "* ]]',
             '  [ "$a" = \'x\' ] && [ "$b" = "# y" ]',
+            '  [ "$(grep -cF " # " "$file")" -eq 2 ] && [ -f "$target" ]',
+            '  [ "$(echo ")")" = x ] && [ -f "$target" ] || false',
         ]
     )
     assert _unchecked_test_chains(text) == [
@@ -81,4 +89,5 @@ def test_unchecked_test_chains_are_detected() -> None:
         '  [[ "$a" == x ]] && [[ "$b" == y ]]',
         "  [ 1 -eq 2 ] && [ 2 -eq 2 ] # TODO: add || false",
         '  [ "$a" = \'x\' ] && [ "$b" = "# y" ]',
+        '  [ "$(grep -cF " # " "$file")" -eq 2 ] && [ -f "$target" ]',
     ]
