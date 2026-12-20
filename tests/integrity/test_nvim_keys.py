@@ -4,9 +4,12 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+import pytest
+
 NVIM = Path(__file__).resolve().parents[2] / ".config" / "nvim"
 # lhs は <Leader> の部分だけ大小文字を区別しない (後続のキーは区別する)
 KEY = re.compile(r'"(?i:<leader>)([^"]+)"')
+LEADER = re.compile(r"(?i)<leader>")
 
 
 def collisions(files: dict[str, str]) -> dict[str, list[str]]:
@@ -15,7 +18,10 @@ def collisions(files: dict[str, str]) -> dict[str, list[str]]:
         for line in text.splitlines():
             if line.lstrip().startswith("--"):
                 continue
-            for rest in KEY.findall(line):
+            keys = KEY.findall(line)
+            if len(keys) != len(LEADER.findall(line)):
+                raise ValueError(f"{name}: cannot read a <Leader> mapping: {line.strip()}")
+            for rest in keys:
                 seen[rest].add(name)
     # 同じファイル内の重複は、モードだけが違う割り当てなので許す
     return {f"<Leader>{k}": sorted(v) for k, v in seen.items() if len(v) > 1}
@@ -28,6 +34,19 @@ def test_collisions_match_leader_in_any_case() -> None:
         "c.lua": '{ "<Leader>wP", desc = "c" }',
     }
     assert collisions(files) == {"<Leader>wp": ["a.lua", "b.lua"]}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "vim.keymap.set('n', '<leader>wp', f)",
+        "vim.keymap.set('n', [[<Leader>wp]], f)",
+        "{ \"<leader>wa\" }, { '<leader>wp' }",
+    ],
+)
+def test_collisions_rejects_leader_it_cannot_read(line: str) -> None:
+    with pytest.raises(ValueError, match=r"^b\.lua:"):
+        collisions({"a.lua": '{ "<leader>wp" }', "b.lua": line})
 
 
 def test_leader_keys_are_unique() -> None:
