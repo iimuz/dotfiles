@@ -23,7 +23,6 @@ def _git_ls_files(*patterns: str) -> list[str]:
         capture_output=True,
         text=True,
         cwd=_REPO_ROOT,
-        # git が失敗して空の一覧を返すと、パラメータ化したテストが黙って skip される
         check=True,
     )
     return [line for line in result.stdout.splitlines() if line]
