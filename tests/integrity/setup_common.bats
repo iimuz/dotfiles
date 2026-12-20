@@ -18,8 +18,10 @@ run_link_agent_skills() {
   [ "$status" -eq 0 ]
   [[ "$output" != *"skill not found"* ]]
   local h="$BATS_TEST_TMPDIR/home" name link missing="" seen=0
-  [ -d "$h/.claude/skills" ] && [ ! -L "$h/.claude/skills" ]
-  [ -d "$h/.agents/skills" ] && [ ! -L "$h/.agents/skills" ]
+  [ -d "$h/.claude/skills" ]
+  [ ! -L "$h/.claude/skills" ]
+  [ -d "$h/.agents/skills" ]
+  [ ! -L "$h/.agents/skills" ]
   while IFS= read -r name; do
     seen=$((seen + 1))
     if [ ! -L "$h/.claude/skills/$name" ] && [ ! -L "$h/.agents/skills/$name" ]; then

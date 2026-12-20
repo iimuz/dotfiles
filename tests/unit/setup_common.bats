@@ -185,7 +185,8 @@ run_sync() {
   make_skill_fixture
   run_sync alpha
   [ "$status" -eq 0 ]
-  [ -d "$dst" ] && [ ! -L "$dst" ]
+  [ -d "$dst" ]
+  [ ! -L "$dst" ]
   [ "$(readlink "$dst/alpha")" = "$src/alpha" ]
   [ ! -e "$dst/beta" ]
 }
@@ -197,7 +198,8 @@ run_sync() {
   ln -s "$checkout/x/gone" "$dst/gone"
   run_sync alpha
   [ "$status" -eq 0 ]
-  [ ! -L "$dst/beta" ] && [ ! -L "$dst/gone" ]
+  [ ! -L "$dst/beta" ]
+  [ ! -L "$dst/gone" ]
   [ -d "$src/beta" ]
 }
 
@@ -215,8 +217,10 @@ run_sync() {
   [ "$(readlink "$dst/ext-broken")" = "$BATS_TEST_TMPDIR/nowhere" ]
   [ "$(readlink "$dst/sib")" = "${checkout}2/sib" ]
   [ "$(readlink "$dst/rel")" = "../rel-target" ]
-  [ -d "$dst/synced" ] && [ ! -L "$dst/synced" ]
-  [ -d "$dst/playwright-cli" ] && [ ! -L "$dst/playwright-cli" ]
+  [ -d "$dst/synced" ]
+  [ ! -L "$dst/synced" ]
+  [ -d "$dst/playwright-cli" ]
+  [ ! -L "$dst/playwright-cli" ]
   [ -f "$dst/file.txt" ]
 }
 
@@ -245,7 +249,8 @@ run_sync() {
   run_sync ghost alpha
   [ "$status" -eq 0 ]
   [[ "$output" == *"skill not found"* ]]
-  [ ! -e "$dst/ghost" ] && [ ! -L "$dst/ghost" ]
+  [ ! -e "$dst/ghost" ]
+  [ ! -L "$dst/ghost" ]
   [ -L "$dst/alpha" ]
 }
 
