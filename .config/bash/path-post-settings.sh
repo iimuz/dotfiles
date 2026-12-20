@@ -3,6 +3,8 @@
 # パスの重複削除を実行する。
 
 if [ -n "$ZSH_VERSION" ]; then # zshの場合
+  # zsh では path が PATH と連動する配列で、typeset -U で重複を削除する
+  # shellcheck disable=SC2034
   typeset -U path PATH
 else # zshではないのでawkで重複削除
   # PATH の空要素はカレントディレクトリ扱いになるため、増やしも減らしもしない。

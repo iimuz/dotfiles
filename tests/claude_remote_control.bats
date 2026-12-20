@@ -51,6 +51,7 @@ STUB
 @test "cleanup deletes only bridge branches, including one that shares its name with a tag" {
   # git hooks export GIT_DIR and GIT_INDEX_FILE; without unsetting them the
   # commands below would write to the repository that runs the hook.
+  # shellcheck disable=SC2046 # 変数名の一覧を単語に分けて渡す
   unset $(git rev-parse --local-env-vars)
   local repo="$BATS_TEST_TMPDIR/repo"
   git init -q "$repo"

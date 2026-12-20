@@ -120,17 +120,18 @@ depends = [
 ]
 
 # shellcheck はフォルダや glob 指定を受け付けず、対象ファイルを明示的に渡す必要がある。
-# そのため他タスクのようにツール自身の探索へ任せられず、git ls-files で一覧を生成している。
+# そのため他タスクのようにツール自身の探索へ任せられず、scripts/lint-sh.sh が git ls-files で一覧を生成している。
 [tasks."lint:sh"]
 description = "shellcheck でシェルスクリプトを検査"
 usage = '''
 arg "[files]" var=#true
 '''
 run = '''
-files=${usage_files:-$(git ls-files -co --exclude-standard '*.sh' | tr '\n' ' ')}
-if [ -z "$files" ]; then exit 0; fi
-eval "set -- $files"
-shellcheck --severity=error -- "$@"
+if [ -n "${usage_files:-}" ]; then
+  eval "set -- $usage_files"
+  exec shellcheck -- "$@"
+fi
+exec bash scripts/lint-sh.sh
 '''
 
 [tasks."lint:md"]

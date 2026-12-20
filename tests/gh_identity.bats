@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # 子 shell に渡す script を単引用符で書くため
 
 # Tests for .config/agents/hooks/gh-identity.sh.
 

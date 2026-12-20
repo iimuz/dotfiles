@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2030,SC2031 # bats の各 test は別 process で動くので、test をまたいだ変数の変更は起きない
 
 # Tests for the draft function in .config/bash/command.sh.
 

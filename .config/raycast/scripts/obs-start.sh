@@ -1,4 +1,5 @@
 #!/usr/bin/env zsh
+# shellcheck shell=bash # shellcheck は zsh を検査できないので、bash と共通の構文として検査する
 
 # @raycast.schemaVersion 1
 # @raycast.title OBS - Start

@@ -1,1 +1,6 @@
-shell=bash
+# shell= は書かない。書くと shebang より優先され、#!/bin/sh のスクリプトも bash として検査される。
+# rc ファイルと test は source する側のディレクトリからの相対で読むので、そこから解決させて固定パスの誤記を拾う
+external-sources=true
+source-path=SCRIPTDIR
+# 実行時に決まるパスは解決できない
+disable=SC1090

@@ -28,14 +28,14 @@ unset -f __xdg_set_data_dirs
 export XDG_DATA_HOME=$HOME/.local/share
 
 local_bin=$HOME/.local/bin
-if [ -d $local_bin ]; then
+if [ -d "$local_bin" ]; then
   if [[ ":$PATH:" != *":$local_bin:"* ]]; then
     export PATH=$local_bin:$PATH
   fi
 fi
 
 local_lib=$HOME/.local/lib
-if [ -d $local_lib ]; then
+if [ -d "$local_lib" ]; then
   if [[ ":$LD_LIBRARY_PATH:" != *":$local_lib:"* ]]; then
     export LD_LIBRARY_PATH=$local_lib:$LD_LIBRARY_PATH
   fi
