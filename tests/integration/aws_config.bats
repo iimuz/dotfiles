@@ -34,17 +34,17 @@ run_hook() {
 @test "aws-config.sh --print: prints the same exports" {
   run env -u CLAUDE_ENV_FILE HOME="$HOME" "$HOOK" --print </dev/null
   [ "$status" -eq 0 ]
-  run env AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy AWS_SESSION_TOKEN=dummy AWS_SECURITY_TOKEN=dummy AWS_CREDENTIAL_EXPIRATION=dummy \
+  run env -u AWS_CONFIG_FILE AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy AWS_SESSION_TOKEN=dummy AWS_SECURITY_TOKEN=dummy AWS_CREDENTIAL_EXPIRATION=dummy \
     bash -c 'eval "$1"
-    echo "${AWS_ACCESS_KEY_ID-unset} ${AWS_SECRET_ACCESS_KEY-unset} ${AWS_SESSION_TOKEN-unset} ${AWS_SECURITY_TOKEN-unset} ${AWS_CREDENTIAL_EXPIRATION-unset} $AWS_CONFIG_FILE"' _ "$output"
+    echo "${AWS_ACCESS_KEY_ID-unset} ${AWS_SECRET_ACCESS_KEY-unset} ${AWS_SESSION_TOKEN-unset} ${AWS_SECURITY_TOKEN-unset} ${AWS_CREDENTIAL_EXPIRATION-unset} $(printenv AWS_CONFIG_FILE)"' _ "$output"
   [ "$output" = "unset unset unset unset unset $HOME/.aws/agent/config" ]
 }
 
 @test "aws-config.sh: sourcing the exports clears inherited AWS keys" {
   run_hook
-  run bash -c 'export AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy AWS_SESSION_TOKEN=dummy AWS_SECURITY_TOKEN=dummy AWS_CREDENTIAL_EXPIRATION=dummy
+  run env -u AWS_CONFIG_FILE bash -c 'export AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy AWS_SESSION_TOKEN=dummy AWS_SECURITY_TOKEN=dummy AWS_CREDENTIAL_EXPIRATION=dummy
     . "$1"
-    echo "${AWS_ACCESS_KEY_ID-unset} ${AWS_SECRET_ACCESS_KEY-unset} ${AWS_SESSION_TOKEN-unset} ${AWS_SECURITY_TOKEN-unset} ${AWS_CREDENTIAL_EXPIRATION-unset} $AWS_CONFIG_FILE"' _ "$ENV_FILE"
+    echo "${AWS_ACCESS_KEY_ID-unset} ${AWS_SECRET_ACCESS_KEY-unset} ${AWS_SESSION_TOKEN-unset} ${AWS_SECURITY_TOKEN-unset} ${AWS_CREDENTIAL_EXPIRATION-unset} $(printenv AWS_CONFIG_FILE)"' _ "$ENV_FILE"
   [ "$output" = "unset unset unset unset unset $HOME/.aws/agent/config" ]
 }
 
