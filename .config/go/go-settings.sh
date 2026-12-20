@@ -15,7 +15,7 @@ if ! type go >/dev/null 2>&1; then return 0; fi
 # デフォルトの場合を設定
 export GOPATH="$HOME/go"
 # mac環境において、arm/rosettaでインストール先を切り替える
-if [ "$(uname)" = "Darwin" ]; then     # MacOS
+if [ "$(uname)" = "Darwin" ]; then # MacOS
   if [ "$(uname -m)" = "arm64" ]; then # Arm
     export GOPATH="$HOME/go"
   else # Intel
