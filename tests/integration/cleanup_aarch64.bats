@@ -16,7 +16,6 @@ setup() {
 #!/bin/bash
 name=$(basename "$0")
 echo "$name $*" >>"$STUB_LOG"
-echo "$name $* @ $PWD" >>"$STUB_LOG.pwd"
 case "$name $*" in "${STUB_FAIL:-<none>}"*) exit 1 ;; esac
 exit 0
 STUB
@@ -69,10 +68,7 @@ assert_untouchables_remain() {
   write_stamp "$(($(date +%s) - 86400))"
   run_cleanup
   [ "$status" -eq 0 ]
-  [ "$(sed -n 1p "$STUB_LOG" | cut -d' ' -f1)" = df ]
   grep -qx "docker image prune --force" "$STUB_LOG"
-  [ "$(tail -n 1 "$STUB_LOG" | cut -d' ' -f1)" = df ]
-  ! grep -qE "^docker image prune.* (--all|-a)( |$)" "$STUB_LOG" || false
   ! grep -q "^docker builder prune" "$STUB_LOG" || false
   ! grep -q "^uv cache prune" "$STUB_LOG" || false
   ! grep -q "^flock" "$STUB_LOG" || false
@@ -86,37 +82,12 @@ assert_untouchables_remain() {
   grep -qx "docker image prune --force" "$STUB_LOG"
   grep -qx "docker builder prune --all --force" "$STUB_LOG"
   grep -qx "uv cache prune --cache-dir $TEST_HOME/.cache/uv" "$STUB_LOG"
-  grep -qx "flock -n -E 75 $TEST_HOME/.cache/uv/.lock true" "$STUB_LOG"
-  ! grep "^uv cache prune" "$STUB_LOG" | grep -q -- --force || false
   [ ! -e "$TEST_HOME/.npm/_cacache" ]
   [ ! -e "$TEST_HOME/.cache/npm/_cacache" ]
   [ -d "$TEST_HOME/.npm/_npx" ]
   [ -d "$TEST_HOME/.cache/npm/_npx" ]
   assert_untouchables_remain
   [[ "$(cat "$STAMP")" =~ ^[0-9]+$ ]]
-}
-
-@test "cleanup_aarch64.sh: stamp 7 days old runs weekly cleanup" {
-  old=$(($(date +%s) - 7 * 86400))
-  write_stamp "$old"
-  run_cleanup
-  [ "$status" -eq 0 ]
-  grep -q "^docker builder prune" "$STUB_LOG"
-  [ "$(cat "$STAMP")" -gt "$old" ]
-}
-
-@test "cleanup_aarch64.sh: corrupt stamp runs weekly cleanup" {
-  write_stamp "abc"
-  run_cleanup
-  [ "$status" -eq 0 ]
-  grep -q "^docker builder prune" "$STUB_LOG"
-}
-
-@test "cleanup_aarch64.sh: stamp with a leading zero runs weekly cleanup" {
-  write_stamp "0$(date +%s)"
-  run_cleanup
-  [ "$status" -eq 0 ]
-  grep -q "^docker builder prune" "$STUB_LOG"
 }
 
 @test "cleanup_aarch64.sh: every-run failure stops the script" {

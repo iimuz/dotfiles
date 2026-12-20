@@ -5,16 +5,9 @@
 # 再起動の後、ほかのアプリを開く前にターミナルから実行する。
 # brew が sudo を求めることがあり、下で掃除するキャッシュを使うプロセスがまだ動いていないため。
 
-set -eu
-set -o pipefail
-
 STAMP_FILE="$HOME/.local/state/dotfiles/update-mac-weekly-cleanup"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
-
-# mise は今のディレクトリの mise.toml からツールを解決する。
-# 呼び出し元に未インストールのバージョンを固定したものや未信頼のものがあると、掃除の前に止まるため。
-cd "$HOME"
 
 show_free_space() {
   echo "Free space $1:"
@@ -27,11 +20,11 @@ update_tools() {
   # --no-mas を外さない。Brewfile は App Store のアプリを挙げていないので、mas があると --force がそれらを全部消す。
   brew bundle cleanup --force --no-mas --file="$SCRIPT_DIR/.config/homebrew/Brewfile"
   # リポジトリの mise.toml が .env から GH_CONFIG_DIR を個人の gh の設定に解決するよう、リポジトリで実行する。
-  (cd "$SCRIPT_DIR" && mise exec -- gh extension upgrade --all)
+  mise -C "$SCRIPT_DIR" exec -- gh extension upgrade --all
   if type claude >/dev/null 2>&1; then
     claude plugin marketplace update cursor-plugins
     claude plugin update pstack@cursor-plugins
-    (cd "$SCRIPT_DIR" && mise run claude:apply)
+    mise -C "$SCRIPT_DIR" run claude:apply
   fi
 }
 
@@ -92,6 +85,17 @@ record_weekly_cleanup() {
   mkdir -p "$(dirname "$STAMP_FILE")"
   date +%s >"$STAMP_FILE"
 }
+
+# テストが source して関数だけを呼べるよう、ここから先は直接実行したときだけ動かす。
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+
+# source した側のシェルにオプションを残さないよう、ガードの後で設定する。
+set -eu
+set -o pipefail
+
+# mise は今のディレクトリの mise.toml からツールを解決する。
+# 呼び出し元に未インストールのバージョンを固定したものや未信頼のものがあると、掃除の前に止まるため。
+cd "$HOME"
 
 show_free_space before
 update_tools

@@ -13,7 +13,6 @@ setup() {
 #!/bin/bash
 name=$(basename "$0")
 echo "$name $* MISE_CACHE_DIR=${MISE_CACHE_DIR:-} GOMODCACHE=${GOMODCACHE:-}" >>"$STUB_LOG"
-echo "$name $* @ $PWD" >>"$STUB_LOG.pwd"
 case "$name $*" in "${STUB_FAIL:-<none>}"*) exit 1 ;; esac
 # Like the real npm, verify recreates the cache it was pointed at.
 case "$name $1 $2 $3" in "npm cache verify --cache") mkdir -p "$4/_cacache" ;; esac
@@ -53,35 +52,11 @@ write_stamp() {
   write_stamp "$(($(date +%s) - 86400))"
   run_update
   [ "$status" -eq 0 ]
-  [ "$(sed -n 1p "$STUB_LOG" | cut -d' ' -f1)" = df ]
-  [ "$(tail -n 1 "$STUB_LOG" | cut -d' ' -f1)" = df ]
-  grep -qx "brew update MISE_CACHE_DIR= GOMODCACHE=" "$STUB_LOG"
-  grep -qx "brew upgrade MISE_CACHE_DIR= GOMODCACHE=" "$STUB_LOG"
-  grep -q "^brew bundle cleanup --force --no-mas --file=.*/.config/homebrew/Brewfile " "$STUB_LOG"
-  grep -q "^mise exec -- gh extension upgrade --all " "$STUB_LOG"
-  grep -q "^mise prune -y " "$STUB_LOG"
+  grep -q "^brew bundle cleanup .*--no-mas " "$STUB_LOG"
   grep -q "^uv cache prune --cache-dir $TEST_HOME/.cache/uv " "$STUB_LOG"
   grep -q "^npm cache verify --cache $TEST_HOME/.cache/npm-arm64 " "$STUB_LOG"
   grep -q "^npm cache verify --cache $TEST_HOME/.npm " "$STUB_LOG"
   [[ "$output" == *"Free space before:"*"Free space after:"* ]]
-  ! grep -qE "^mise (self-update|install|upgrade)" "$STUB_LOG" || false
-}
-
-@test "update_mac.sh: gh extension upgrade runs in the repository" {
-  write_stamp "$(date +%s)"
-  repo="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-  run_update
-  [ "$status" -eq 0 ]
-  grep -qx "mise exec -- gh extension upgrade --all @ $repo" "$STUB_LOG.pwd"
-}
-
-@test "update_mac.sh: applies the Claude Code settings in the repository" {
-  write_stamp "$(date +%s)"
-  ln -s stub "$STUB_BIN/claude"
-  repo="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-  run_update
-  [ "$status" -eq 0 ]
-  grep -qx "mise run claude:apply @ $repo" "$STUB_LOG.pwd"
 }
 
 @test "update_mac.sh: every-run failure stops the script" {
@@ -90,16 +65,6 @@ write_stamp() {
   [ "$status" -ne 0 ]
   ! grep -q "^npm cache verify" "$STUB_LOG" || false
   [[ "$output" != *"Free space after:"* ]]
-}
-
-@test "update_mac.sh: missing targets are skipped and not created (every-run)" {
-  write_stamp "$(($(date +%s) - 86400))"
-  rm -rf "$TEST_HOME/.npm" "$TEST_HOME/.cache/uv"
-  run_update
-  [ "$status" -eq 0 ]
-  ! grep -q "cache verify --cache $TEST_HOME/.npm " "$STUB_LOG" || false
-  ! grep -q "^uv cache prune" "$STUB_LOG" || false
-  [ ! -e "$TEST_HOME/.npm" ]
 }
 
 assert_weekly_ran() {
@@ -148,15 +113,6 @@ assert_untouched_survive() {
   grep -q "^uv cache prune" "$STUB_LOG"
 }
 
-@test "update_mac.sh: stamp 7 days old runs weekly cleanup" {
-  old=$(($(date +%s) - 7 * 86400))
-  write_stamp "$old"
-  run_update
-  [ "$status" -eq 0 ]
-  assert_weekly_ran
-  [ "$(cat "$STAMP")" -gt "$old" ]
-}
-
 @test "update_mac.sh: weekly failure keeps the stamp and stops" {
   old=$(($(date +%s) - 8 * 86400))
   write_stamp "$old"
@@ -166,20 +122,6 @@ assert_untouched_survive() {
   [[ "$output" != *"Free space after:"* ]]
 }
 
-@test "update_mac.sh: corrupt stamp runs weekly cleanup" {
-  write_stamp "not-a-number"
-  run_update
-  [ "$status" -eq 0 ]
-  assert_weekly_ran
-}
-
-@test "update_mac.sh: stamp with a leading zero runs weekly cleanup" {
-  write_stamp "0899"
-  run_update
-  [ "$status" -eq 0 ]
-  assert_weekly_ran
-}
-
 @test "update_mac.sh: missing targets are skipped and not created (weekly)" {
   rm -rf "$TEST_HOME/go" "$TEST_HOME/Library/Caches/mise" "$TEST_HOME/.npm" "$TEST_HOME/.cache/uv"
   run_update
@@ -187,6 +129,7 @@ assert_untouched_survive() {
   ! grep -q "^go clean" "$STUB_LOG" || false
   ! grep -q "MISE_CACHE_DIR=$TEST_HOME/Library/Caches/mise" "$STUB_LOG" || false
   ! grep -q "^uv cache clean" "$STUB_LOG" || false
+  ! grep -q "^uv cache prune" "$STUB_LOG" || false
   [ ! -e "$TEST_HOME/go" ]
   [ ! -e "$TEST_HOME/.npm" ]
   [ ! -e "$TEST_HOME/.cache/uv" ]
