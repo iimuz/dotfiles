@@ -210,6 +210,7 @@ function link_agent_skills() {
     js-page-fetch
     subagent-first
     superpowers-conventions
+    test-criteria
   )
   local -r codex_skills=(
     adr
@@ -219,6 +220,7 @@ function link_agent_skills() {
     gh-ops
     gh-pr-stack
     git-commit
+    test-criteria
   )
 
   sync_skill_links "$checkout_dir" "$src_dir" "$HOME/.claude/skills" "${claude_skills[@]}"
