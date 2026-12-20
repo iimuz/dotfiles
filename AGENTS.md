@@ -41,6 +41,7 @@ Languages: Bash, Zsh, Lua, Python (statusline.py, gh-ops scripts, tests), TOML. 
     in each repository's `.env` (see `GH_CONFIG_DIR` in `mise.toml`)
 - `docs/`: Design documents and ADRs
 - `lib/`: Shared shell libraries sourced by setup scripts (e.g. `setup-common.sh`)
+- `scripts/`: Scripts that `mise.toml` tasks run when the logic needs its own tests (e.g. `lint-sh.sh`)
 - `tests/`: Test suites, run via `mise run test`
 - `lefthook.yml`: Git hook definitions (see the file for the pre-commit and post-checkout jobs)
 - `setup_*.sh` / `update_*.sh` / `cleanup_*.sh`: Platform-specific environment setup, update, and cleanup scripts at root
