@@ -30,6 +30,8 @@ STUB
   run draft
   [ "$status" -eq 0 ]
   grep -Fqx "$XDG_DATA_HOME/drafts/1.md" "$ARGS_LOG"
+  grep -Fqx "$XDG_DATA_HOME/drafts/2.md" "$ARGS_LOG"
+  grep -Fqx "$XDG_DATA_HOME/drafts/3.md" "$ARGS_LOG"
 }
 
 @test "draft: returns without opening nvim when the drafts directory cannot be created" {

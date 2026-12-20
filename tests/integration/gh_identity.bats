@@ -21,24 +21,37 @@ make_repo() {
 
 run_hook() {
   run env -u CLAUDE_KEEP_GH_IDENTITY -u GIT_CONFIG_COUNT "$@" \
-    HOME="$HOME" CLAUDE_ENV_FILE="$ENV_FILE" CLAUDE_PROJECT_DIR="$REPO" "$HOOK" </dev/null
+    HOME="$HOME" XDG_CONFIG_HOME="$HOME/.config" CLAUDE_ENV_FILE="$ENV_FILE" CLAUDE_PROJECT_DIR="$REPO" "$HOOK" </dev/null
 }
 
-# Evaluates the exports in a session that inherited the user's gh tokens and the given
-# VAR=value pairs, and checks that gh and git use the bot.
+# Evaluates the exports in a session that inherited the user's gh tokens, git identity, and
+# the given VAR=value pairs, and checks that gh, git, and their child processes use the bot.
 assert_bot_identity() {
   local exports=$1
   shift
-  run env -u GIT_CONFIG_COUNT "$@" HOME="$HOME" GIT_CONFIG_NOSYSTEM=1 \
+  printf '[user]\n\tname = user\n\temail = user@example.com\n' >"$HOME/.gitconfig"
+  run env -u GIT_CONFIG_COUNT -u GH_CONFIG_DIR -u GH_CONFIG_DIR_AGENT -u CLAUDE_GH_APP_SLUG \
+    -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL "$@" \
+    HOME="$HOME" XDG_CONFIG_HOME="$HOME/.config" GIT_CONFIG_NOSYSTEM=1 \
     GH_TOKEN=user GITHUB_TOKEN=user GH_ENTERPRISE_TOKEN=user GITHUB_ENTERPRISE_TOKEN=user \
     bash -c 'eval "$1" || exit
-      echo "$GH_CONFIG_DIR"
+      printenv GH_CONFIG_DIR || echo unset
+      printenv GH_CONFIG_DIR_AGENT || echo unset
       echo "${GH_TOKEN-unset} ${GITHUB_TOKEN-unset} ${GH_ENTERPRISE_TOKEN-unset} ${GITHUB_ENTERPRISE_TOKEN-unset}"
-      git -C "$2" ls-remote --get-url git@github.com:iimuz/dotfiles.git' _ "$exports" "$REPO"
+      git -C "$2" ls-remote --get-url git@github.com:iimuz/dotfiles.git
+      printenv CLAUDE_GH_APP_SLUG || echo unset
+      git -C "$2" var GIT_AUTHOR_IDENT | cut -d ">" -f 1
+      git -C "$2" var GIT_COMMITTER_IDENT | cut -d ">" -f 1' _ "$exports" "$REPO"
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "$HOME/.config/gh-agent" ]
-  [ "${lines[1]}" = "unset unset unset unset" ]
-  [ "${lines[2]}" = "https://github.com/iimuz/dotfiles.git" ]
+  [ "${lines[1]}" = "$HOME/.config/gh-agent" ]
+  [ "${lines[2]}" = "unset unset unset unset" ]
+  [ "${lines[3]}" = "https://github.com/iimuz/dotfiles.git" ]
+  local slug=${lines[4]}
+  [ "$slug" != unset ]
+  # GitHub names an App's bot "<slug>[bot]" with the noreply address "<id>+<slug>[bot]@...".
+  [[ "${lines[5]}" == "${slug}[bot] <"*"+${slug}[bot]@users.noreply.github.com" ]]
+  [ "${lines[6]}" = "${lines[5]}" ]
 }
 
 assert_skipped() {
@@ -107,7 +120,7 @@ assert_skipped() {
 }
 
 rewritten_url() {
-  run env HOME="$HOME" GIT_CONFIG_NOSYSTEM=1 \
+  run env HOME="$HOME" XDG_CONFIG_HOME="$HOME/.config" GIT_CONFIG_NOSYSTEM=1 \
     bash -c '. "$1"; git ls-remote --get-url "$2"' _ "$ENV_FILE" "$1"
 }
 
@@ -175,7 +188,14 @@ rewritten_url() {
 
 run_print() {
   run env -u CLAUDE_KEEP_GH_IDENTITY -u GIT_CONFIG_COUNT -u CLAUDE_ENV_FILE "$@" \
-    HOME="$HOME" "$HOOK" --print "$REPO" </dev/null
+    HOME="$HOME" XDG_CONFIG_HOME="$HOME/.config" "$HOOK" --print "$REPO" </dev/null
+}
+
+@test "gh-identity.sh --print: prints exports for an origin under iimuz" {
+  make_repo https://github.com/iimuz/dotfiles.git
+  run_print
+  [ "$status" -eq 0 ]
+  assert_bot_identity "$output"
 }
 
 @test "gh-identity.sh --print: prints even when CLAUDE_KEEP_GH_IDENTITY=1" {
