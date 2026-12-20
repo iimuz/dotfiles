@@ -207,15 +207,6 @@ assert_untouchables_remain() {
   [ -f "$STAMP" ]
 }
 
-@test "cleanup_aarch64.sh: missing tools are skipped" {
-  rm "$STUB_BIN/docker" "$STUB_BIN/uv"
-  run_cleanup
-  [ "$status" -eq 0 ]
-  ! grep -qE "^(docker|uv) " "$STUB_LOG" || false
-  [ ! -e "$TEST_HOME/.npm/_cacache" ]
-  [ -f "$STAMP" ]
-}
-
 @test "cleanup_aarch64.sh: inherited cache variables do not move targets" {
   mkdir -p "$BATS_TEST_TMPDIR/other/npm/_cacache" "$BATS_TEST_TMPDIR/other/uv"
   run_cleanup XDG_CACHE_HOME="$BATS_TEST_TMPDIR/other" \

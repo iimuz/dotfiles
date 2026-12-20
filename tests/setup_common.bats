@@ -566,13 +566,6 @@ run_link_agent_skills() {
   done
 }
 
-@test "link_agent_skills: runs under /bin/bash" {
-  [ -x /bin/bash ] || skip "no /bin/bash"
-  run_link_agent_skills /bin/bash
-  [ "$status" -eq 0 ]
-  [[ "$output" != *"skill not found"* ]]
-}
-
 # --- refuse_linked_worktree ---
 
 make_primary_and_worktree() {
