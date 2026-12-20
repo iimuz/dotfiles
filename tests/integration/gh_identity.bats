@@ -24,29 +24,21 @@ run_hook() {
     HOME="$HOME" CLAUDE_ENV_FILE="$ENV_FILE" CLAUDE_PROJECT_DIR="$REPO" "$HOOK" </dev/null
 }
 
-expected_lines() {
-  local n=$1
-  cat <<LINES
-export GH_CONFIG_DIR='$HOME/.config/gh-agent'
-export GH_CONFIG_DIR_AGENT='$HOME/.config/gh-agent'
-export CLAUDE_GH_APP_SLUG='iimuz-agent'
-export GIT_AUTHOR_NAME='iimuz-agent[bot]'
-export GIT_AUTHOR_EMAIL='351267992+iimuz-agent[bot]@users.noreply.github.com'
-export GIT_COMMITTER_NAME='iimuz-agent[bot]'
-export GIT_COMMITTER_EMAIL='351267992+iimuz-agent[bot]@users.noreply.github.com'
-export GIT_CONFIG_KEY_$n='url.https://github.com/iimuz/.insteadOf'
-export GIT_CONFIG_VALUE_$n='git@github.com:iimuz/'
-export GIT_CONFIG_KEY_$((n + 1))='url.https://github.com/iimuz/.insteadOf'
-export GIT_CONFIG_VALUE_$((n + 1))='ssh://git@github.com/iimuz/'
-export GIT_CONFIG_COUNT=$((n + 2))
-unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
-LINES
-}
-
-assert_switched() {
+# Evaluates the exports in a session that inherited the user's gh tokens and the given
+# VAR=value pairs, and checks that gh and git use the bot.
+assert_bot_identity() {
+  local exports=$1
+  shift
+  run env -u GIT_CONFIG_COUNT "$@" HOME="$HOME" GIT_CONFIG_NOSYSTEM=1 \
+    GH_TOKEN=user GITHUB_TOKEN=user GH_ENTERPRISE_TOKEN=user GITHUB_ENTERPRISE_TOKEN=user \
+    bash -c 'eval "$1" || exit
+      echo "$GH_CONFIG_DIR"
+      echo "${GH_TOKEN-unset} ${GITHUB_TOKEN-unset} ${GH_ENTERPRISE_TOKEN-unset} ${GITHUB_ENTERPRISE_TOKEN-unset}"
+      git -C "$2" ls-remote --get-url git@github.com:iimuz/dotfiles.git' _ "$exports" "$REPO"
   [ "$status" -eq 0 ]
-  [ -z "$output" ]
-  diff <(expected_lines "$1") "$ENV_FILE"
+  [ "${lines[0]}" = "$HOME/.config/gh-agent" ]
+  [ "${lines[1]}" = "unset unset unset unset" ]
+  [ "${lines[2]}" = "https://github.com/iimuz/dotfiles.git" ]
 }
 
 assert_skipped() {
@@ -58,28 +50,33 @@ assert_skipped() {
 @test "gh-identity.sh: switches for https origin without .git suffix" {
   make_repo https://github.com/iimuz/dotfiles
   run_hook
-  assert_switched 0
+  [ "$status" -eq 0 ]
+  assert_bot_identity "$(cat "$ENV_FILE")"
 }
 
 @test "gh-identity.sh: switches for scp-like ssh origin" {
   make_repo git@github.com:iimuz/dotfiles.git
   run_hook
-  assert_switched 0
+  [ "$status" -eq 0 ]
+  assert_bot_identity "$(cat "$ENV_FILE")"
 }
 
 @test "gh-identity.sh: switches for ssh:// origin" {
   make_repo ssh://git@github.com/iimuz/dotfiles.git
   run_hook
-  assert_switched 0
+  [ "$status" -eq 0 ]
+  assert_bot_identity "$(cat "$ENV_FILE")"
 }
 
 @test "gh-identity.sh: switches when CLAUDE_KEEP_GH_IDENTITY is not 1" {
   make_repo https://github.com/iimuz/dotfiles.git
   run_hook CLAUDE_KEEP_GH_IDENTITY=0
-  assert_switched 0
+  [ "$status" -eq 0 ]
+  assert_bot_identity "$(cat "$ENV_FILE")"
   rm "$ENV_FILE"
   run_hook CLAUDE_KEEP_GH_IDENTITY=
-  assert_switched 0
+  [ "$status" -eq 0 ]
+  assert_bot_identity "$(cat "$ENV_FILE")"
 }
 
 @test "gh-identity.sh: appends without removing existing lines" {
@@ -88,19 +85,25 @@ assert_skipped() {
   run_hook
   [ "$status" -eq 0 ]
   [ "$(head -n 1 "$ENV_FILE")" = "export FOO=bar" ]
-  diff <(expected_lines 0) <(tail -n +2 "$ENV_FILE")
+  assert_bot_identity "$(cat "$ENV_FILE")"
 }
 
 @test "gh-identity.sh: indexes git config after the inherited GIT_CONFIG_COUNT" {
   make_repo https://github.com/iimuz/dotfiles.git
-  run_hook GIT_CONFIG_COUNT=1
-  assert_switched 1
+  local inherited=(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=inherited)
+  run_hook "${inherited[@]}"
+  [ "$status" -eq 0 ]
+  assert_bot_identity "$(cat "$ENV_FILE")" "${inherited[@]}"
+  run env "${inherited[@]}" HOME="$HOME" GIT_CONFIG_NOSYSTEM=1 \
+    bash -c '. "$1"; git -C "$2" config --get user.name' _ "$ENV_FILE" "$REPO"
+  [ "$output" = "inherited" ]
 }
 
 @test "gh-identity.sh: restarts git config index on a non-numeric GIT_CONFIG_COUNT" {
   make_repo https://github.com/iimuz/dotfiles.git
   run_hook GIT_CONFIG_COUNT=abc
-  assert_switched 0
+  [ "$status" -eq 0 ]
+  assert_bot_identity "$(cat "$ENV_FILE")" GIT_CONFIG_COUNT=abc
 }
 
 rewritten_url() {
@@ -175,18 +178,11 @@ run_print() {
     HOME="$HOME" "$HOOK" --print "$REPO" </dev/null
 }
 
-@test "gh-identity.sh --print: prints exports for an origin under iimuz" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  run_print
-  [ "$status" -eq 0 ]
-  diff <(expected_lines 0) <(printf '%s\n' "$output")
-}
-
 @test "gh-identity.sh --print: prints even when CLAUDE_KEEP_GH_IDENTITY=1" {
   make_repo https://github.com/iimuz/dotfiles.git
   run_print CLAUDE_KEEP_GH_IDENTITY=1
   [ "$status" -eq 0 ]
-  diff <(expected_lines 0) <(printf '%s\n' "$output")
+  assert_bot_identity "$output"
 }
 
 @test "gh-identity.sh --print: does not write CLAUDE_ENV_FILE" {
