@@ -12,14 +12,40 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 _TEST_CHAIN = re.compile(r"^\s*\[\[?\s.*\]\]?\s*&&\s*\[\[?\s")
 _FAILS_EXPLICITLY = re.compile(r"\|\|\s*false\s*$")
-_TRAILING_COMMENT = re.compile(r"\s+#.*$")
+
+
+def _shell_code(line: str) -> str:
+    code: list[str] = []
+    quote = ""
+    escaped = False
+    for char in line:
+        if escaped:
+            code.append("_")
+            escaped = False
+        elif char == "\\" and quote != "'":
+            code.append("_")
+            escaped = True
+        elif quote:
+            if char == quote:
+                quote = ""
+                code.append(char)
+            else:
+                code.append("_")
+        elif char in "'\"":
+            quote = char
+            code.append(char)
+        elif char == "#" and (not code or code[-1].isspace()):
+            break
+        else:
+            code.append(char)
+    return "".join(code)
 
 
 def _unchecked_test_chains(text: str) -> list[str]:
     return [
         line
         for line in text.splitlines()
-        if _TEST_CHAIN.match(line) and not _FAILS_EXPLICITLY.search(_TRAILING_COMMENT.sub("", line))
+        if _TEST_CHAIN.match(code := _shell_code(line)) and not _FAILS_EXPLICITLY.search(code)
     ]
 
 
@@ -45,10 +71,14 @@ def test_unchecked_test_chains_are_detected() -> None:
             '  [[ "$a" == x && "$b" == y ]]',
             "  [ 1 -eq 2 ] && [ 2 -eq 2 ] # TODO: add || false",
             '  [ -d "$d" ] && [ ! -L "$d" ] || false # stops on either',
+            """  [ "$line" = 'source file # comment' ] && [ -f "$target" ] || false""",
+            '  [[ "$output" == *"] && [ "* ]]',
+            '  [ "$a" = \'x\' ] && [ "$b" = "# y" ]',
         ]
     )
     assert _unchecked_test_chains(text) == [
         '  [ -d "$d" ] && [ ! -L "$d" ]',
         '  [[ "$a" == x ]] && [[ "$b" == y ]]',
         "  [ 1 -eq 2 ] && [ 2 -eq 2 ] # TODO: add || false",
+        '  [ "$a" = \'x\' ] && [ "$b" = "# y" ]',
     ]
