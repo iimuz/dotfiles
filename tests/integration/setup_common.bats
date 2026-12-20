@@ -13,16 +13,19 @@ setup() {
 
 # --- set_bashrc ---
 
-@test "set_bashrc: appends source line to .bashrc when SHELL=/bin/bash" {
+@test "set_bashrc: appends a line to .bashrc that loads the file when SHELL=/bin/bash" {
   local home_dir="$BATS_TEST_TMPDIR/fakehome"
-  mkdir -p "$home_dir"
+  local target="$BATS_TEST_TMPDIR/dir with space/file.sh"
+  mkdir -p "$home_dir" "$(dirname "$target")"
+  echo 'SET_BASHRC_LOADED=yes' >"$target"
   HOME="$home_dir"
   SHELL=/bin/bash
 
-  run set_bashrc "/some/file.sh"
+  run set_bashrc "$target"
   [ "$status" -eq 0 ]
   [[ "$output" == *"set load setting"* ]]
-  grep -qF "/some/file.sh" "$home_dir/.bashrc"
+  run bash -c '. "$HOME/.bashrc"; printf "%s" "${SET_BASHRC_LOADED-}"'
+  [ "$output" = yes ]
 }
 
 @test "set_bashrc: appends source line to .zshrc when SHELL=/bin/zsh" {
@@ -118,17 +121,14 @@ STUB
 
 # --- add_codex_mcp ---
 
-# stub の codex: 呼ばれるたびに引数を記録し、
-# mcp get / mcp list は指定の終了コードで、メッセージを出さずに終わる。
+# stub の codex: mcp get / mcp list は指定の終了コードで、メッセージを出さずに終わる。
 make_codex_stub() {
   local -r get_status=$1
   local -r list_status=$2
   local bin_dir="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$bin_dir"
-  codex_log="$BATS_TEST_TMPDIR/codex_args.log"
   cat >"$bin_dir/codex" <<STUB
 #!/bin/bash
-printf '%s\n' "\$*" >>"$codex_log"
 case "\$1 \$2" in
   "mcp get") exit $get_status ;;
   "mcp list") exit $list_status ;;
@@ -144,11 +144,9 @@ STUB
 # setup と同じ shell option で呼び、後ろの行まで進むことも出力で確かめられるようにする。
 run_add_codex_mcp() {
   run --separate-stderr bash -c \
-    'set -eu -o pipefail; . "$1"; add_codex_mcp qmd "$CODEX_QMD_MCP_TOML"; echo "after add_codex_mcp"' \
-    _ "$BATS_TEST_DIRNAME/../../lib/setup-common.sh"
+    'set -eu -o pipefail; . "$1"; add_codex_mcp qmd "$2"; echo "after add_codex_mcp"' \
+    _ "$BATS_TEST_DIRNAME/../../lib/setup-common.sh" $'url = "http://127.0.0.1:1/mcp"\nk = 1'
 }
-
-EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_timeout_sec = 180'
 
 @test "add_codex_mcp: appends the block when get fails and list succeeds" {
   make_codex_stub 1 0
@@ -158,7 +156,7 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [ "$status" -eq 0 ]
   [[ "$output" == *"add codex mcp: qmd"* ]]
   [[ "$output" == *"after add_codex_mcp"* ]]
-  [ "$(cat "$cfg")" = $'model_reasoning_effort = "high"\n\n'"$EXPECTED_QMD_BLOCK" ]
+  [ "$(cat "$cfg")" = $'model_reasoning_effort = "high"\n\n[mcp_servers.qmd]\nurl = "http://127.0.0.1:1/mcp"\nk = 1' ]
 }
 
 @test "add_codex_mcp: leaves config.toml unchanged when already registered" {
