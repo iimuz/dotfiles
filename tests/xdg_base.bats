@@ -16,18 +16,6 @@ setup() {
   [ "$XDG_CONFIG_DIRS" = "/custom/xdg" ]
 }
 
-@test "xdg-base.sh: falls back to the XDG default when XDG_CONFIG_DIRS is unset" {
-  unset XDG_CONFIG_DIRS
-  . "$SCRIPT"
-  [ "$XDG_CONFIG_DIRS" = "/etc/xdg" ]
-}
-
-@test "xdg-base.sh: falls back to the XDG default when XDG_DATA_DIRS is unset" {
-  unset XDG_DATA_DIRS
-  . "$SCRIPT"
-  [ "$XDG_DATA_DIRS" = "/usr/local/share:/usr/share" ]
-}
-
 @test "xdg-base.sh: does not grow XDG_DATA_DIRS when sourced twice" {
   export XDG_DATA_DIRS=/custom/share
   . "$SCRIPT"

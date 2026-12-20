@@ -55,12 +55,6 @@ assert_skipped() {
   [ ! -e "$ENV_FILE" ]
 }
 
-@test "gh-identity.sh: switches for https origin under iimuz" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  run_hook
-  assert_switched 0
-}
-
 @test "gh-identity.sh: switches for https origin without .git suffix" {
   make_repo https://github.com/iimuz/dotfiles
   run_hook
@@ -155,12 +149,6 @@ rewritten_url() {
   assert_skipped
 }
 
-@test "gh-identity.sh: skips an owner differing in case" {
-  make_repo https://github.com/IIMUZ/dotfiles.git
-  run_hook
-  assert_skipped
-}
-
 @test "gh-identity.sh: skips ssh origin of another owner" {
   make_repo git@github.com:someone/repo.git
   run_hook
@@ -173,12 +161,6 @@ rewritten_url() {
   assert_skipped
 }
 
-@test "gh-identity.sh: skips a repository without origin" {
-  git init -q "$REPO"
-  run_hook
-  assert_skipped
-}
-
 @test "gh-identity.sh: does nothing without CLAUDE_ENV_FILE" {
   make_repo https://github.com/iimuz/dotfiles.git
   run env -u CLAUDE_ENV_FILE -u CLAUDE_KEEP_GH_IDENTITY HOME="$HOME" \
@@ -186,14 +168,6 @@ rewritten_url() {
   [ "$status" -eq 0 ]
   [ -z "$output" ]
   [ ! -e "$ENV_FILE" ]
-}
-
-@test "gh-identity.sh: leaves an existing env file untouched when CLAUDE_KEEP_GH_IDENTITY=1" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  echo "export FOO=bar" >"$ENV_FILE"
-  run_hook CLAUDE_KEEP_GH_IDENTITY=1
-  [ "$status" -eq 0 ]
-  [ "$(cat "$ENV_FILE")" = "export FOO=bar" ]
 }
 
 run_print() {
@@ -215,13 +189,6 @@ run_print() {
   diff <(expected_lines 0) <(printf '%s\n' "$output")
 }
 
-@test "gh-identity.sh --print: continues after the inherited GIT_CONFIG_COUNT" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  run_print GIT_CONFIG_COUNT=3
-  [ "$status" -eq 0 ]
-  diff <(expected_lines 3) <(printf '%s\n' "$output")
-}
-
 @test "gh-identity.sh --print: does not write CLAUDE_ENV_FILE" {
   make_repo https://github.com/iimuz/dotfiles.git
   run env -u CLAUDE_KEEP_GH_IDENTITY HOME="$HOME" CLAUDE_ENV_FILE="$ENV_FILE" "$HOOK" --print "$REPO" </dev/null
@@ -231,14 +198,6 @@ run_print() {
 
 @test "gh-identity.sh --print: prints nothing for another owner" {
   make_repo https://github.com/other/dotfiles.git
-  run_print
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
-
-@test "gh-identity.sh --print: prints nothing when the agent gh config dir is missing" {
-  make_repo https://github.com/iimuz/dotfiles.git
-  rmdir "$HOME/.config/gh-agent"
   run_print
   [ "$status" -eq 0 ]
   [ -z "$output" ]

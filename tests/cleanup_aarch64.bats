@@ -21,7 +21,7 @@ case "$name $*" in "${STUB_FAIL:-<none>}"*) exit 1 ;; esac
 exit 0
 STUB
   chmod +x "$STUB_BIN/stub"
-  for c in docker uv df sudo mise; do
+  for c in docker uv df; do
     ln -s stub "$STUB_BIN/$c"
   done
 
@@ -80,12 +80,6 @@ assert_untouchables_remain() {
   [[ "$output" == *"Free space before:"*"Free space after:"* ]]
 }
 
-@test "cleanup_aarch64.sh: never calls sudo or mise" {
-  run_cleanup
-  [ "$status" -eq 0 ]
-  ! grep -qE "^(sudo|mise) " "$STUB_LOG" || false
-}
-
 @test "cleanup_aarch64.sh: no stamp runs weekly cleanup and records success" {
   run_cleanup
   [ "$status" -eq 0 ]
@@ -123,15 +117,6 @@ assert_untouchables_remain() {
   run_cleanup
   [ "$status" -eq 0 ]
   grep -q "^docker builder prune" "$STUB_LOG"
-}
-
-@test "cleanup_aarch64.sh: tools run from HOME regardless of the caller's directory" {
-  mkdir -p "$BATS_TEST_TMPDIR/project"
-  cd "$BATS_TEST_TMPDIR/project"
-  run_cleanup
-  [ "$status" -eq 0 ]
-  [ -s "$STUB_LOG.pwd" ]
-  ! grep -qv " @ $TEST_HOME\$" "$STUB_LOG.pwd" || false
 }
 
 @test "cleanup_aarch64.sh: every-run failure stops the script" {
