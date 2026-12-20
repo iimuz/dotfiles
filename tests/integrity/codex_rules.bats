@@ -2,15 +2,13 @@
 
 # Tests for .config/codex/rules/dotfiles.rules.
 
+bats_require_minimum_version 1.5.0
+
 RULES="$BATS_TEST_DIRNAME/../../.config/codex/rules/dotfiles.rules"
 SETTINGS="$BATS_TEST_DIRNAME/../../.config/claude/settings.json"
 
-setup() {
-  command -v codex >/dev/null 2>&1 || skip "codex is not installed"
-}
-
 assert_forbidden() {
-  run codex execpolicy check --rules "$RULES" "$@"
+  run --separate-stderr codex execpolicy check --rules "$RULES" "$@"
   [ "$status" -eq 0 ]
   [ "$(jq -r '.decision' <<<"$output")" = forbidden ]
 }
