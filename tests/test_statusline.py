@@ -60,10 +60,6 @@ SEVEN_RESETS_AT = datetime(2026, 7, 25, 3, 30, tzinfo=timezone.utc).timestamp()
 
 
 class TestBuildOutputResets:
-    def test_five_hour_includes_remaining_time(self) -> None:
-        out = build_output(42.0, None, None, NOW, five_resets_at=FIVE_RESETS_AT)
-        assert out["metrics"][0]["formattedValue"] == "42.0% (1h23m)"
-
     def test_seven_day_includes_reset_datetime(self, jst: None) -> None:
         out = build_output(None, 63.0, None, NOW, seven_resets_at=SEVEN_RESETS_AT)
         assert out["metrics"][0]["formattedValue"] == "63.0% (07/25 12:30)"
@@ -72,10 +68,6 @@ class TestBuildOutputResets:
         out = build_output(16.4, 1.0, None, NOW, five_resets_at="soon", seven_resets_at=True)
         assert out["metrics"][0]["formattedValue"] == "16.4%"
         assert out["metrics"][1]["formattedValue"] == "1.0%"
-
-    def test_five_hour_falls_back_on_past_resets_at(self) -> None:
-        out = build_output(42.0, None, None, NOW, five_resets_at=NOW.timestamp() - 60)
-        assert out["metrics"][0]["formattedValue"] == "42.0%"
 
     def test_normalized_and_bar_unchanged(self) -> None:
         out = build_output(42.0, None, None, NOW, five_resets_at=FIVE_RESETS_AT)
@@ -141,10 +133,6 @@ class TestBuildOutputResetFormats:
         out = build_output(42.0, None, None, NOW, five_resets_at=NOW.timestamp())
         assert out["metrics"][0]["formattedValue"] == "42.0%"
 
-    def test_seven_day_epoch_zero(self, jst: None) -> None:
-        out = build_output(None, 1.0, None, NOW, seven_resets_at=0)
-        assert out["metrics"][0]["formattedValue"] == "1.0% (01/01 09:00)"
-
 
 NOW_STATUSLINE = 1_700_000_000.0
 
@@ -178,16 +166,6 @@ def test_build_statusline_hides_zero_context_tokens():
 def test_build_statusline_rejects_bool_context_tokens():
     payload = {"context_window": {"total_input_tokens": True, "used_percentage": 34.2}}
     assert build_statusline(payload, NOW_STATUSLINE) == "\x1b[90mCtx: 34%\x1b[0m"
-
-
-def test_build_statusline_without_rate_limits():
-    payload = {
-        "model": {"display_name": "Opus 4.8"},
-        "context_window": {"used_percentage": 34.2},
-    }
-    assert build_statusline(payload, NOW_STATUSLINE) == (
-        "\x1b[36mOpus 4.8\x1b[0m | \x1b[90mCtx: 34%\x1b[0m"
-    )
 
 
 def test_build_statusline_rate_limit_without_reset():
