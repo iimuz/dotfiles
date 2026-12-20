@@ -12,13 +12,14 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 _TEST_CHAIN = re.compile(r"^\s*\[\[?\s.*\]\]?\s*&&\s*\[\[?\s")
 _FAILS_EXPLICITLY = re.compile(r"\|\|\s*false\s*$")
+_TRAILING_COMMENT = re.compile(r"\s+#.*$")
 
 
 def _unchecked_test_chains(text: str) -> list[str]:
     return [
         line
         for line in text.splitlines()
-        if _TEST_CHAIN.match(line) and not _FAILS_EXPLICITLY.search(line)
+        if _TEST_CHAIN.match(line) and not _FAILS_EXPLICITLY.search(_TRAILING_COMMENT.sub("", line))
     ]
 
 
@@ -42,9 +43,12 @@ def test_unchecked_test_chains_are_detected() -> None:
             '  if [ "$1" = mcp ] && [ "$2" = get ]; then',
             '[ "$2" = "$STUB_BOT_DIR" ] && echo bot',
             '  [[ "$a" == x && "$b" == y ]]',
+            "  [ 1 -eq 2 ] && [ 2 -eq 2 ] # TODO: add || false",
+            '  [ -d "$d" ] && [ ! -L "$d" ] || false # stops on either',
         ]
     )
     assert _unchecked_test_chains(text) == [
         '  [ -d "$d" ] && [ ! -L "$d" ]',
         '  [[ "$a" == x ]] && [[ "$b" == y ]]',
+        "  [ 1 -eq 2 ] && [ 2 -eq 2 ] # TODO: add || false",
     ]
