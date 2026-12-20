@@ -16,10 +16,10 @@ STUB
   chmod +x "$stub_bin/osascript"
   PATH="$stub_bin:$PATH"
 
-  # Drop every variable notify.sh guards on, so a run from inside cmux, herdr,
-  # or Orca does not leak the developer's terminal into the tests.
+  # Drop the variables that identify the developer's terminal (cmux, herdr, Orca),
+  # so the tests run under the same conditions as CI.
   unset CMUX_CLAUDE_HOOK_CMUX_BIN HERDR_ENV CLAUDE_CODE_ENTRYPOINT \
-    ORCA_AGENT_HOOK_PORT ORCA_PANE_KEY ORCA_AGENT_PANE
+    ORCA_AGENT_HOOK_PORT ORCA_PANE_KEY ORCA_AGENT_PANE TERM_PROGRAM
 }
 
 @test "notify.sh: skips osascript inside cmux (CMUX_CLAUDE_HOOK_CMUX_BIN set)" {
@@ -58,6 +58,11 @@ STUB
   run env CLAUDE_CODE_ENTRYPOINT=cli "$NOTIFY_SH" notification
   [ "$status" -eq 0 ]
   grep -qF '"入力待ち"' "$ARGS_LOG"
+}
+
+@test "notify.sh: strips double quotes from the project name in the subtitle" {
+  run env CLAUDE_PROJECT_DIR='/x/a"b' "$NOTIFY_SH" notification
+  grep -qF 'subtitle "ab"' "$ARGS_LOG"
 }
 
 @test "notify.sh: skips osascript for an unknown event" {
