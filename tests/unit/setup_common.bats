@@ -70,6 +70,19 @@ setup() {
   [ ! -e "$dst/src_dir" ]
 }
 
+@test "create_symlink: returns 0 and keeps an existing regular file at dst" {
+  local src="$BATS_TEST_TMPDIR/src_file"
+  local dst="$BATS_TEST_TMPDIR/dst_file"
+  echo "content" >"$src"
+  echo "existing" >"$dst"
+
+  run create_symlink "$src" "$dst"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already exist"* ]]
+  [ ! -L "$dst" ]
+  [ "$(cat "$dst")" = "existing" ]
+}
+
 # --- apply_claude_settings ---
 
 # Reads a file's inode number. Portable across GNU stat (Linux, `-c`) and
@@ -214,6 +227,17 @@ run_sync() {
   [ ! -L "$dst/playwright-cli" ]
   [ -f "$dst/file.txt" ]
 }
+
+@test "sync_skill_links: keeps an existing directory that has a listed name" {
+  make_skill_fixture
+  mkdir -p "$dst/alpha"
+  : >"$dst/alpha/marker"
+  run_sync alpha
+  [ "$status" -eq 0 ]
+  [ ! -L "$dst/alpha" ]
+  [ -f "$dst/alpha/marker" ]
+}
+
 @test "sync_skill_links: relinks a same-name broken symlink that points outside the checkout" {
   make_skill_fixture
   mkdir -p "$dst"
