@@ -35,8 +35,9 @@ run_hook() {
   run env -u CLAUDE_ENV_FILE HOME="$HOME" "$HOOK" --print </dev/null
   [ "$status" -eq 0 ]
   run env -u AWS_CONFIG_FILE AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy AWS_SESSION_TOKEN=dummy AWS_SECURITY_TOKEN=dummy AWS_CREDENTIAL_EXPIRATION=dummy \
-    bash -c 'eval "$1"
+    bash -c 'eval "$1" || exit
     echo "${AWS_ACCESS_KEY_ID-unset} ${AWS_SECRET_ACCESS_KEY-unset} ${AWS_SESSION_TOKEN-unset} ${AWS_SECURITY_TOKEN-unset} ${AWS_CREDENTIAL_EXPIRATION-unset} $(printenv AWS_CONFIG_FILE)"' _ "$output"
+  [ "$status" -eq 0 ]
   [ "$output" = "unset unset unset unset unset $HOME/.aws/agent/config" ]
 }
 
