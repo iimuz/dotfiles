@@ -28,7 +28,7 @@ def _git_ls_files(*patterns: str) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
-_SCRIPT_REF_RE = re.compile(r"""\$\{?SCRIPT_DIR\}?/([a-zA-Z0-9_./-]+)(?=["'\s]|$)""")
+_SCRIPT_REF_RE = re.compile(r"""\$\{?SCRIPT_DIR\}?/([a-zA-Z0-9_./-]+)["']?(?=[\s;|&)]|$)""")
 _NEAR_SCRIPT_REF_RE = re.compile(r"""SCRIPT_DIR[}"']*/""")
 
 
@@ -38,8 +38,10 @@ def _extract_path_references(script_path: Path) -> list[str]:
     Returns the paths after the slash, relative to the repository root.
 
     Lines that are shell comments (leading ``#`` after whitespace) are skipped.
+    A reference is read only when the shell word ends right after the path
+    (an optional closing quote, then whitespace, ``;``, ``|``, ``&``, ``)``, or end of line).
     Raises ``ValueError`` for a line with a ``SCRIPT_DIR/`` this function cannot read,
-    such as ``"$SCRIPT_DIR"/x`` or ``"$SCRIPT_DIR/dir/$name"``,
+    such as ``"$SCRIPT_DIR"/x``, ``"$SCRIPT_DIR/dir/$name"``, or ``"$SCRIPT_DIR/dir/"*.toml``,
     so the check never skips one silently.
     """
     references: list[str] = []
@@ -84,6 +86,8 @@ def test_setup_script_references_exist(script: str, relative_path: str) -> None:
     [
         'cp "${SCRIPT_DIR}/a" "$SCRIPT_DIR"/b',
         'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/$name"',
+        'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/""$name"',
+        'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/"*.toml',
     ],
 )
 def test_extract_path_references_rejects_unreadable_reference(tmp_path: Path, line: str) -> None:
