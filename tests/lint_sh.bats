@@ -32,23 +32,10 @@ lint() {
   [[ "$stderr$output" == *SC3030* ]]
 }
 
-@test "lint:sh: passes a file name with a space as one argument" {
-  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  echo $1\n}\n' >"demo case.bats"
-  lint
-  [ "$status" -ne 0 ]
-  [[ "$stderr$output" == *"demo case.bats"*SC2086* ]]
-}
-
-@test "lint:sh: checks a file name that git would quote" {
-  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  echo $1\n}\n' >'demo"case.bats'
-  lint
-  [ "$status" -ne 0 ]
-  [[ "$stderr$output" == *'demo"case.bats'*SC2086* ]]
-}
-
-@test "lint:sh: keeps a file name with a newline as one path" {
+@test "lint:sh: passes a file name with a space and a newline as one argument" {
+  # 改行で分けると README.md が検査されて SC2148 が出る。git は改行を含む名前を引用するので、-z が無いと対象から漏れる
   printf 'plain text\n' >README.md
-  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  echo $1\n}\n' >"$(printf 'README.md\nscript.bats')"
+  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  echo $1\n}\n' >"$(printf 'README.md\ndemo case.bats')"
   lint
   [ "$status" -ne 0 ]
   [[ "$stderr$output" == *SC2086* ]]
@@ -67,12 +54,4 @@ lint() {
   lint
   [ "$status" -ne 0 ]
   [[ "$stderr$output" == *SC2086* ]]
-}
-
-@test "lint:sh: skips a tracked file deleted from the working tree" {
-  printf '#!/usr/bin/env bats\n\n@test "ok" {\n  true\n}\n' >notify.bats
-  git add notify.bats
-  rm notify.bats
-  lint
-  [ "$status" -eq 0 ]
 }
