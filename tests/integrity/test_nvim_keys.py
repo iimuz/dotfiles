@@ -18,10 +18,9 @@ def collisions(files: dict[str, str]) -> dict[str, list[str]]:
         for line in text.splitlines():
             if line.lstrip().startswith("--"):
                 continue
-            keys = KEY.findall(line)
-            if len(keys) != len(LEADER.findall(line)):
+            if LEADER.search(KEY.sub("", line)):
                 raise ValueError(f"{name}: cannot read a <Leader> mapping: {line.strip()}")
-            for rest in keys:
+            for rest in KEY.findall(line):
                 seen[rest].add(name)
     # 同じファイル内の重複は、モードだけが違う割り当てなので許す
     return {f"<Leader>{k}": sorted(v) for k, v in seen.items() if len(v) > 1}
@@ -42,6 +41,7 @@ def test_collisions_match_leader_in_any_case() -> None:
         "vim.keymap.set('n', '<leader>wp', f)",
         "vim.keymap.set('n', [[<Leader>wp]], f)",
         "{ \"<leader>wa\" }, { '<leader>wp' }",
+        "{ \"<leader><leader>\" }, { '<leader>wp' }",
     ],
 )
 def test_collisions_rejects_leader_it_cannot_read(line: str) -> None:
@@ -49,8 +49,14 @@ def test_collisions_rejects_leader_it_cannot_read(line: str) -> None:
         collisions({"a.lua": '{ "<leader>wp" }', "b.lua": line})
 
 
+def test_collisions_reads_double_leader() -> None:
+    files = {"a.lua": '{ "<leader><leader>" }', "b.lua": '{ "<LEADER><leader>" }'}
+    assert collisions(files) == {"<Leader><leader>": ["a.lua", "b.lua"]}
+
+
 def test_leader_keys_are_unique() -> None:
     files = {
         str(path.relative_to(NVIM)): path.read_text() for path in sorted(NVIM.glob("lua/**/*.lua"))
     }
+    assert files, f"no Lua files under {NVIM / 'lua'}"
     assert collisions(files) == {}

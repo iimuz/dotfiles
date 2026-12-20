@@ -28,7 +28,7 @@ def _git_ls_files(*patterns: str) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
-_SCRIPT_REF_RE = re.compile(r"""\$\{?SCRIPT_DIR\}?/([a-zA-Z0-9_./-]+)""")
+_SCRIPT_REF_RE = re.compile(r"""\$\{?SCRIPT_DIR\}?/([a-zA-Z0-9_./-]+)(?=["'\s]|$)""")
 _NEAR_SCRIPT_REF_RE = re.compile(r"""SCRIPT_DIR[}"']*/""")
 
 
@@ -39,18 +39,18 @@ def _extract_path_references(script_path: Path) -> list[str]:
 
     Lines that are shell comments (leading ``#`` after whitespace) are skipped.
     Raises ``ValueError`` for a line with a ``SCRIPT_DIR/`` this function cannot read,
-    such as ``"$SCRIPT_DIR"/x`` or ``"$SCRIPT_DIR/$name"``, so the check never skips one silently.
+    such as ``"$SCRIPT_DIR"/x`` or ``"$SCRIPT_DIR/dir/$name"``,
+    so the check never skips one silently.
     """
     references: list[str] = []
     for line in script_path.read_text().splitlines():
         if line.lstrip().startswith("#"):
             continue
-        paths = _SCRIPT_REF_RE.findall(line)
-        if len(paths) != len(_NEAR_SCRIPT_REF_RE.findall(line)):
+        if _NEAR_SCRIPT_REF_RE.search(_SCRIPT_REF_RE.sub("", line)):
             raise ValueError(
                 f"{script_path.name}: cannot read a SCRIPT_DIR reference: {line.strip()}"
             )
-        references += paths
+        references += _SCRIPT_REF_RE.findall(line)
     return references
 
 
@@ -79,10 +79,17 @@ def test_setup_script_references_exist(script: str, relative_path: str) -> None:
     )
 
 
-def test_extract_path_references_rejects_unreadable_reference(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "line",
+    [
+        'cp "${SCRIPT_DIR}/a" "$SCRIPT_DIR"/b',
+        'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/$name"',
+    ],
+)
+def test_extract_path_references_rejects_unreadable_reference(tmp_path: Path, line: str) -> None:
     script = tmp_path / "setup_x.sh"
-    script.write_text('cp "${SCRIPT_DIR}/a" "$SCRIPT_DIR"/b\n')
-    with pytest.raises(ValueError, match=r'"\$SCRIPT_DIR"/b'):
+    script.write_text(f"{line}\n")
+    with pytest.raises(ValueError, match=re.escape(line)):
         _extract_path_references(script)
 
 
