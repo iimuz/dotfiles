@@ -28,7 +28,9 @@ def _git_ls_files(*patterns: str) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
-_SCRIPT_REF_RE = re.compile(r"""\$\{?SCRIPT_DIR\}?/([a-zA-Z0-9_./-]+)["']?(?=[\s;|&)]|$)""")
+_SCRIPT_REF_RE = re.compile(
+    r"""(?:(["'])|(?<!["']))\$\{?SCRIPT_DIR\}?/(?P<path>[a-zA-Z0-9_./-]+)(?(1)\1)(?=[\s;|&)]|$)"""
+)
 _NEAR_SCRIPT_REF_RE = re.compile(r"""SCRIPT_DIR[}"']*/""")
 
 
@@ -39,7 +41,7 @@ def _extract_path_references(script_path: Path) -> list[str]:
 
     Lines that are shell comments (leading ``#`` after whitespace) are skipped.
     A reference is read only when the shell word ends right after the path
-    (an optional closing quote, then whitespace, ``;``, ``|``, ``&``, ``)``, or end of line).
+    (the quote that opened it, if any, then whitespace, ``;``, ``|``, ``&``, ``)``, or end of line).
     Raises ``ValueError`` for a line with a ``SCRIPT_DIR/`` this function cannot read,
     such as ``"$SCRIPT_DIR"/x``, ``"$SCRIPT_DIR/dir/$name"``, or ``"$SCRIPT_DIR/dir/"*.toml``,
     so the check never skips one silently.
@@ -52,7 +54,7 @@ def _extract_path_references(script_path: Path) -> list[str]:
             raise ValueError(
                 f"{script_path.name}: cannot read a SCRIPT_DIR reference: {line.strip()}"
             )
-        references += _SCRIPT_REF_RE.findall(line)
+        references += [m["path"] for m in _SCRIPT_REF_RE.finditer(line)]
     return references
 
 
@@ -88,6 +90,8 @@ def test_setup_script_references_exist(script: str, relative_path: str) -> None:
         'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/$name"',
         'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/""$name"',
         'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/"*.toml',
+        'cp "${SCRIPT_DIR}/a" "$SCRIPT_DIR/.config;backup" dst',
+        'cp "${SCRIPT_DIR}/a" "$SCRIPT_DIR/.config backup" dst',
     ],
 )
 def test_extract_path_references_rejects_unreadable_reference(tmp_path: Path, line: str) -> None:

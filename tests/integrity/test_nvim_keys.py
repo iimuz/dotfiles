@@ -10,6 +10,7 @@ NVIM = Path(__file__).resolve().parents[2] / ".config" / "nvim"
 # lhs は <Leader> の部分だけ大小文字を区別しない (ほかのキーは区別する)
 KEY = re.compile(r'"(?i:<leader>)([^"]+)"')
 LEADER = re.compile(r"(?i)<leader>")
+CONCATENATED_KEY = re.compile(r'\.\.\s*"(?i:<leader>)|"(?i:<leader>)[^"]+"\s*\.\.')
 
 
 def collisions(files: dict[str, str]) -> dict[str, list[str]]:
@@ -18,7 +19,7 @@ def collisions(files: dict[str, str]) -> dict[str, list[str]]:
         for line in text.splitlines():
             if line.lstrip().startswith("--"):
                 continue
-            if LEADER.search(KEY.sub("", line)):
+            if CONCATENATED_KEY.search(line) or LEADER.search(KEY.sub("", line)):
                 raise ValueError(f"{name}: cannot read a <Leader> mapping: {line.strip()}")
             for rest in KEY.findall(line):
                 seen["<Leader>" + LEADER.sub("<Leader>", rest)].add(name)
@@ -42,6 +43,8 @@ def test_collisions_match_leader_in_any_case() -> None:
         "vim.keymap.set('n', [[<Leader>wp]], f)",
         "{ \"<leader>wa\" }, { '<leader>wp' }",
         "{ \"<leader><leader>\" }, { '<leader>wp' }",
+        '{ "<leader>w" .. "p" }',
+        '{ prefix .. "<leader>wp" }',
     ],
 )
 def test_collisions_rejects_leader_it_cannot_read(line: str) -> None:
@@ -58,5 +61,7 @@ def test_leader_keys_are_unique() -> None:
     files = {
         str(path.relative_to(NVIM)): path.read_text() for path in sorted(NVIM.glob("lua/**/*.lua"))
     }
-    assert files, f"no Lua files under {NVIM / 'lua'}"
+    assert any(KEY.search(text) for text in files.values()), (
+        f"no <Leader> mappings under {NVIM / 'lua'}"
+    )
     assert collisions(files) == {}
