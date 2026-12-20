@@ -18,7 +18,7 @@ description: >-
   置き換える
 - 本文で Issue や PR を参照するときは `#{number}` と書き、URL を使わない。他リポジトリのものは
   `{owner}/{repository}#{number}` と書く
-- 本文の図は Mermaid で書く
+- 本文の文章は writing-conventions skill に従う
 
 ## 操作ごとの手順
 

@@ -197,11 +197,7 @@ function link_agent_skills() {
 
   # 新しい skill は、見せたい側の一覧に名前を足すまでどちらからも見えない。
   local -r claude_skills=(
-    adr
-    agent-instructions
     diagram
-    doc-conventions
-    doc-writing
     gh-ops
     gh-pr-resolve
     gh-pr-review
@@ -211,16 +207,14 @@ function link_agent_skills() {
     subagent-first
     superpowers-conventions
     test-criteria
+    writing-conventions
   )
   local -r codex_skills=(
-    adr
-    agent-instructions
-    doc-conventions
-    doc-writing
     gh-ops
     gh-pr-stack
     git-commit
     test-criteria
+    writing-conventions
   )
 
   sync_skill_links "$checkout_dir" "$src_dir" "$HOME/.claude/skills" "${claude_skills[@]}"
