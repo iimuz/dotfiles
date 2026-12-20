@@ -7,7 +7,7 @@
 
 STAMP_FILE="$HOME/.local/state/dotfiles/update-mac-weekly-cleanup"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+SCRIPT_DIR="$(script_parent="$(dirname "${BASH_SOURCE[0]}")" && cd "$script_parent" >/dev/null 2>&1 && pwd)"
 
 show_free_space() {
   echo "Free space $1:"

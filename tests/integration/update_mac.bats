@@ -54,7 +54,7 @@ write_stamp() {
   run_update
   [ "$status" -eq 0 ]
   grep -q "^brew bundle cleanup .*--no-mas " "$STUB_LOG"
-  grep -q "^brew bundle cleanup .*--file=$REPO_DIR/.config/homebrew/Brewfile " "$STUB_LOG"
+  grep "^brew bundle cleanup " "$STUB_LOG" | grep -qF -- "--file=$REPO_DIR/.config/homebrew/Brewfile "
   grep -q "^uv cache prune --cache-dir $TEST_HOME/.cache/uv " "$STUB_LOG"
   grep -q "^npm cache verify --cache $TEST_HOME/.cache/npm-arm64 " "$STUB_LOG"
   grep -q "^npm cache verify --cache $TEST_HOME/.npm " "$STUB_LOG"
@@ -71,6 +71,14 @@ write_stamp() {
 
 @test "update_mac.sh: unresolved script directory stops before updating" {
   printf '#!/bin/bash\necho /nonexistent\n' >"$STUB_BIN/dirname"
+  chmod +x "$STUB_BIN/dirname"
+  run_update
+  [ "$status" -ne 0 ]
+  ! grep -q "^brew" "$STUB_LOG" || false
+}
+
+@test "update_mac.sh: failing dirname stops before updating" {
+  printf '#!/bin/bash\nexit 1\n' >"$STUB_BIN/dirname"
   chmod +x "$STUB_BIN/dirname"
   run_update
   [ "$status" -ne 0 ]
