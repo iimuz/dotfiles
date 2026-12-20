@@ -35,6 +35,8 @@ Languages: Bash, Zsh, Lua, Python (statusline.py, gh-ops scripts, tests), TOML. 
       shows them, leftover non-Orca hooks, and local values worth copying back
     - Do not add `hooks` to `settings.json`: Orca writes its hooks there. Hooks live in the
       `dotfiles-hooks` plugin under `marketplace/`, which `setup_mac.sh` and `setup_aarch64.sh` register
+    - Do not add `theme` to `settings.json`: machines use a custom theme such as `custom:orca`,
+      which `claude:apply` would reset on every update
   - Other tool configs follow the same one-directory-per-tool pattern
 - `mise.toml`: Tool versions and inline task definitions
   - A machine whose personal gh config directory is not gh's default writes `GH_CONFIG_DIR`
