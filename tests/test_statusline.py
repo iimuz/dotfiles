@@ -216,7 +216,12 @@ def test_build_statusline_keeps_seven_day_when_five_hour_is_missing():
 
 class TestNextCostCache:
     def test_current_month_cost_is_cached_as_fresh(self) -> None:
-        data = {"monthly": [{"period": "2026-07", "totalCost": 200.5}]}
+        data = {
+            "monthly": [
+                {"period": "2026-06", "totalCost": 100.0},
+                {"period": "2026-07", "totalCost": 200.5},
+            ]
+        }
         cache = next_cost_cache(data, "2026-07", NOW)
         assert cost_from_cache(cache, NOW, 600, "2026-07") == (200.5, True)
 
