@@ -123,6 +123,18 @@ def _rate_limit_segment(
     return f"{text} ({delta})" if delta else text
 
 
+def _context_segment(payload: dict) -> str | None:
+    context = payload.get("context_window")
+    if not isinstance(context, dict):
+        return None
+    tokens = _as_float(context.get("total_input_tokens"))
+    pct = _as_float(context.get("used_percentage"))
+    tokens_text = f"{round(tokens / 1000)}k" if tokens is not None and tokens > 0 else None
+    pct_text = f"{round(pct)}%" if pct is not None else None
+    text = f"{tokens_text} ({pct_text})" if tokens_text and pct_text else tokens_text or pct_text
+    return f"{ANSI_BRIGHT_BLACK}Ctx: {text}{ANSI_RESET}" if text else None
+
+
 def build_statusline(payload: dict, now: float) -> str:
     """Render the terminal status line from the statusLine stdin payload."""
     segments = []
@@ -130,11 +142,9 @@ def build_statusline(payload: dict, now: float) -> str:
     name = model.get("display_name") if isinstance(model, dict) else None
     if isinstance(name, str) and name:
         segments.append(f"{ANSI_CYAN}{name}{ANSI_RESET}")
-    context = payload.get("context_window")
-    ctx_pct = context.get("used_percentage") if isinstance(context, dict) else None
-    ctx_pct = _as_float(ctx_pct)
-    if ctx_pct is not None:
-        segments.append(f"{ANSI_BRIGHT_BLACK}Ctx: {round(ctx_pct)}%{ANSI_RESET}")
+    context_segment = _context_segment(payload)
+    if context_segment:
+        segments.append(context_segment)
     for label, key in (("5h", "five_hour"), ("7d", "seven_day")):
         pct, resets_at = _window(payload, key)
         segment = _rate_limit_segment(label, pct, resets_at, now)

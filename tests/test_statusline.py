@@ -182,7 +182,7 @@ NOW_STATUSLINE = 1_700_000_000.0
 
 FULL_PAYLOAD = {
     "model": {"display_name": "Opus 4.8"},
-    "context_window": {"used_percentage": 34.2},
+    "context_window": {"total_input_tokens": 136_800, "used_percentage": 34.2},
     "rate_limits": {
         "five_hour": {"used_percentage": 42.0, "resets_at": NOW_STATUSLINE + 4980},
         "seven_day": {"used_percentage": 61.0, "resets_at": NOW_STATUSLINE + 2 * 86400 + 4 * 3600},
@@ -192,8 +192,24 @@ FULL_PAYLOAD = {
 
 def test_build_statusline_full():
     assert build_statusline(FULL_PAYLOAD, NOW_STATUSLINE) == (
-        "\x1b[36mOpus 4.8\x1b[0m | \x1b[90mCtx: 34%\x1b[0m | 5h: 42% (1h23m) | 7d: 61% (2d4h)"
+        "\x1b[36mOpus 4.8\x1b[0m | \x1b[90mCtx: 137k (34%)\x1b[0m"
+        " | 5h: 42% (1h23m) | 7d: 61% (2d4h)"
     )
+
+
+def test_build_statusline_context_tokens_without_percentage():
+    payload = {"context_window": {"total_input_tokens": 52_300, "used_percentage": None}}
+    assert build_statusline(payload, NOW_STATUSLINE) == "\x1b[90mCtx: 52k\x1b[0m"
+
+
+def test_build_statusline_hides_zero_context_tokens():
+    payload = {"context_window": {"total_input_tokens": 0, "used_percentage": 0}}
+    assert build_statusline(payload, NOW_STATUSLINE) == "\x1b[90mCtx: 0%\x1b[0m"
+
+
+def test_build_statusline_rejects_bool_context_tokens():
+    payload = {"context_window": {"total_input_tokens": True, "used_percentage": 34.2}}
+    assert build_statusline(payload, NOW_STATUSLINE) == "\x1b[90mCtx: 34%\x1b[0m"
 
 
 def test_build_statusline_without_rate_limits():
