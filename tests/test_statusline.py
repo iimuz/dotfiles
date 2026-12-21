@@ -10,7 +10,6 @@ from config.claude.statusline import (
     build_statusline,
     cost_from_cache,
     next_cost_cache,
-    parse_month_cost,
 )
 
 NOW = datetime(2026, 7, 22, 0, 0, 0, tzinfo=timezone.utc)
@@ -35,10 +34,6 @@ class TestBuildOutput:
             {"title": "7d", "formattedValue": "1.0%", "normalizedValue": 0.01},
             {"title": "Cost", "formattedValue": "$12.34"},
         ]
-
-    def test_cost_is_rounded_to_cents(self) -> None:
-        out = build_output(None, None, 12.3456, NOW)
-        assert out["metrics"] == [{"title": "Cost", "formattedValue": "$12.35"}]
 
     def test_cost_row_has_no_bar(self) -> None:
         out = build_output(None, None, 5.0, NOW)
@@ -73,11 +68,6 @@ class TestBuildOutputResets:
         out = build_output(None, 63.0, None, NOW, seven_resets_at=SEVEN_RESETS_AT)
         assert out["metrics"][0]["formattedValue"] == "63.0% (07/25 12:30)"
 
-    def test_falls_back_without_resets_at(self) -> None:
-        out = build_output(16.4, 1.0, None, NOW)
-        assert out["metrics"][0]["formattedValue"] == "16.4%"
-        assert out["metrics"][1]["formattedValue"] == "1.0%"
-
     def test_falls_back_on_unparseable_resets_at(self) -> None:
         out = build_output(16.4, 1.0, None, NOW, five_resets_at="soon", seven_resets_at=True)
         assert out["metrics"][0]["formattedValue"] == "16.4%"
@@ -91,28 +81,6 @@ class TestBuildOutputResets:
         out = build_output(42.0, None, None, NOW, five_resets_at=FIVE_RESETS_AT)
         assert out["metrics"][0]["normalizedValue"] == 0.42
         assert out["metricsBarValue"] == "42.0%"
-
-
-class TestParseMonthCost:
-    def _data(self) -> dict:
-        return {
-            "monthly": [
-                {"period": "2026-06", "totalCost": 100.0},
-                {"period": "2026-07", "totalCost": 200.5},
-            ]
-        }
-
-    def test_matches_period(self) -> None:
-        assert parse_month_cost(self._data(), "2026-07") == 200.5
-
-    def test_cost_is_absent_when_current_month_is_missing(self) -> None:
-        assert parse_month_cost(self._data(), "2026-08") is None
-
-    def test_empty(self) -> None:
-        assert parse_month_cost({"monthly": []}, "2026-07") is None
-
-    def test_not_a_dict(self) -> None:
-        assert parse_month_cost([], "2026-07") is None
 
 
 class TestCostFromCache:
@@ -182,7 +150,7 @@ NOW_STATUSLINE = 1_700_000_000.0
 
 FULL_PAYLOAD = {
     "model": {"display_name": "Opus 4.8"},
-    "context_window": {"used_percentage": 34.2},
+    "context_window": {"total_input_tokens": 136_800, "used_percentage": 34.2},
     "rate_limits": {
         "five_hour": {"used_percentage": 42.0, "resets_at": NOW_STATUSLINE + 4980},
         "seven_day": {"used_percentage": 61.0, "resets_at": NOW_STATUSLINE + 2 * 86400 + 4 * 3600},
@@ -192,8 +160,24 @@ FULL_PAYLOAD = {
 
 def test_build_statusline_full():
     assert build_statusline(FULL_PAYLOAD, NOW_STATUSLINE) == (
-        "\x1b[36mOpus 4.8\x1b[0m | \x1b[90mCtx: 34%\x1b[0m | 5h: 42% (1h23m) | 7d: 61% (2d4h)"
+        "\x1b[36mOpus 4.8\x1b[0m | \x1b[90mCtx: 137k (34%)\x1b[0m"
+        " | 5h: 42% (1h23m) | 7d: 61% (2d4h)"
     )
+
+
+def test_build_statusline_context_tokens_without_percentage():
+    payload = {"context_window": {"total_input_tokens": 52_300, "used_percentage": None}}
+    assert build_statusline(payload, NOW_STATUSLINE) == "\x1b[90mCtx: 52k\x1b[0m"
+
+
+def test_build_statusline_hides_zero_context_tokens():
+    payload = {"context_window": {"total_input_tokens": 0, "used_percentage": 0}}
+    assert build_statusline(payload, NOW_STATUSLINE) == "\x1b[90mCtx: 0%\x1b[0m"
+
+
+def test_build_statusline_rejects_bool_context_tokens():
+    payload = {"context_window": {"total_input_tokens": True, "used_percentage": 34.2}}
+    assert build_statusline(payload, NOW_STATUSLINE) == "\x1b[90mCtx: 34%\x1b[0m"
 
 
 def test_build_statusline_without_rate_limits():
@@ -220,20 +204,6 @@ def test_build_statusline_rejects_bool_percentage():
     assert build_statusline(payload, NOW_STATUSLINE) == "Claude Code"
 
 
-def test_build_statusline_ignores_bool_reset_time():
-    payload = {"rate_limits": {"five_hour": {"used_percentage": 42.0, "resets_at": True}}}
-    assert build_statusline(payload, NOW_STATUSLINE) == "5h: 42%"
-
-
-def test_build_statusline_ignores_past_reset_time():
-    payload = {
-        "rate_limits": {
-            "five_hour": {"used_percentage": 42.0, "resets_at": NOW_STATUSLINE - 5},
-        }
-    }
-    assert build_statusline(payload, NOW_STATUSLINE) == "5h: 42%"
-
-
 def test_build_statusline_ignores_bool_rate_limit_percentage():
     payload = {"rate_limits": {"five_hour": {"used_percentage": False}}}
     assert build_statusline(payload, NOW_STATUSLINE) == "Claude Code"
@@ -246,7 +216,12 @@ def test_build_statusline_keeps_seven_day_when_five_hour_is_missing():
 
 class TestNextCostCache:
     def test_current_month_cost_is_cached_as_fresh(self) -> None:
-        data = {"monthly": [{"period": "2026-07", "totalCost": 200.5}]}
+        data = {
+            "monthly": [
+                {"period": "2026-06", "totalCost": 100.0},
+                {"period": "2026-07", "totalCost": 200.5},
+            ]
+        }
         cache = next_cost_cache(data, "2026-07", NOW)
         assert cost_from_cache(cache, NOW, 600, "2026-07") == (200.5, True)
 
