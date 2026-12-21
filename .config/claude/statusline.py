@@ -30,7 +30,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone, tzinfo
+from datetime import datetime, timezone
 from pathlib import Path
 
 TITLE = "Claude Code"
@@ -104,10 +104,10 @@ def format_reset_delta(seconds: float) -> str | None:
     return f"{minutes}m"
 
 
-def format_reset_datetime(resets_at: float, tz: tzinfo | None = None) -> str | None:
-    """Format an epoch-seconds reset time as ``MM/DD HH:MM`` in tz (local when None)."""
+def format_reset_datetime(resets_at: float) -> str | None:
+    """Format an epoch-seconds reset time as ``MM/DD HH:MM`` in local time."""
     try:
-        dt = datetime.fromtimestamp(resets_at, tz=timezone.utc).astimezone(tz)
+        dt = datetime.fromtimestamp(resets_at, tz=timezone.utc).astimezone()
     except (OverflowError, OSError, ValueError):
         return None
     return dt.strftime("%m/%d %H:%M")
@@ -194,11 +194,8 @@ def build_output(
     }
 
 
-def parse_month_cost(ccusage_data: dict, month: str) -> float | None:
+def parse_month_cost(monthly: list, month: str) -> float | None:
     """Return totalCost for the ``YYYY-MM`` period; None when that month has no entry."""
-    monthly = ccusage_data.get("monthly") if isinstance(ccusage_data, dict) else None
-    if not isinstance(monthly, list):
-        return None
     for entry in monthly:
         if isinstance(entry, dict) and entry.get("period") == month:
             return _as_float(entry.get("totalCost"))
@@ -211,7 +208,7 @@ def next_cost_cache(ccusage_data: object, month: str, now: datetime) -> dict | N
         return None
     # A month with no entry yet is cached as null so the TTL throttles reruns.
     return {
-        "costUsd": parse_month_cost(ccusage_data, month),
+        "costUsd": parse_month_cost(ccusage_data["monthly"], month),
         "month": month,
         "version": COST_CACHE_VERSION,
         "updatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
