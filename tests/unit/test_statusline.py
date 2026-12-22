@@ -10,6 +10,7 @@ from config.claude.statusline import (
     build_statusline,
     cost_from_cache,
     next_cost_cache,
+    refresh_due,
 )
 
 NOW = datetime(2026, 7, 22, 0, 0, 0, tzinfo=timezone.utc)
@@ -211,3 +212,26 @@ class TestNextCostCache:
     def test_unreadable_monthly_keeps_the_saved_cache(self) -> None:
         assert next_cost_cache({"monthly": None}, "2026-07", NOW) is None
         assert next_cost_cache(None, "2026-07", NOW) is None
+
+
+FRESH_CACHE = {
+    "costUsd": 12.34,
+    "month": "2026-07",
+    "version": 2,
+    "updatedAt": "2026-07-21T23:55:00Z",
+}
+STALE_CACHE = {**FRESH_CACHE, "updatedAt": "2026-07-21T23:00:00Z"}
+
+
+class TestRefreshDue:
+    def test_fresh_cache_is_not_due(self) -> None:
+        assert refresh_due(FRESH_CACHE, None, NOW, "2026-07") is False
+
+    def test_stale_cache_without_lock_is_due(self) -> None:
+        assert refresh_due(STALE_CACHE, None, NOW, "2026-07") is True
+
+    def test_stale_cache_with_young_lock_is_not_due(self) -> None:
+        assert refresh_due(STALE_CACHE, 60, NOW, "2026-07") is False
+
+    def test_stale_cache_with_old_lock_is_due(self) -> None:
+        assert refresh_due(STALE_CACHE, 3600, NOW, "2026-07") is True
