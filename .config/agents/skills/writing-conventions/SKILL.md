@@ -13,6 +13,7 @@ description: >-
 リポジトリ自身の規約を探し、食い違う点はそちらに従う。
 図は diagram skill に従い、その skill が無ければ Mermaid のコードブロックで書く。
 ADR を扱うときは [adr.md](references/adr.md) も読む。
+ユーザーが承認して実装に渡す spec を書く、直すときは [spec.md](references/spec.md) も読む。
 エージェント向けの指示 (指示ファイル、スコープ条件付きのルール、skill) を扱うときは [agent-instructions.md](references/agent-instructions.md) も読む。
 
 判断の項目は「用語: 理由と方針」の形で書く。
