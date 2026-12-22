@@ -191,15 +191,11 @@ run_print() {
     HOME="$HOME" XDG_CONFIG_HOME="$HOME/.config" "$HOOK" --print "$REPO" </dev/null
 }
 
-@test "gh-identity.sh --print: prints exports for an origin under iimuz" {
+@test "gh-identity.sh --print: prints exports for an origin under iimuz even when CLAUDE_KEEP_GH_IDENTITY=1" {
   make_repo https://github.com/iimuz/dotfiles.git
   run_print
   [ "$status" -eq 0 ]
   assert_bot_identity "$output"
-}
-
-@test "gh-identity.sh --print: prints even when CLAUDE_KEEP_GH_IDENTITY=1" {
-  make_repo https://github.com/iimuz/dotfiles.git
   run_print CLAUDE_KEEP_GH_IDENTITY=1
   [ "$status" -eq 0 ]
   assert_bot_identity "$output"
