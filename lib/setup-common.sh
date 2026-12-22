@@ -204,6 +204,7 @@ function link_agent_skills() {
     gh-pr-stack
     git-commit
     js-page-fetch
+    spec-interview
     subagent-first
     superpowers-conventions
     test-criteria
