@@ -23,6 +23,8 @@ SKILL.md の「テストしないもの」のうち、当てはめに迷いや�
 - 書かない: `--force` のような、コードに書いたまま渡すフラグがコマンドに渡ることを確かめるテスト。
 - 守る: 利用者が渡した `--dry-run` が、ラッパーから外部コマンドまで届くことを確かめるテスト。
 
+出典: [Testing on the Toilet: Change-Detector Tests Considered Harmful](https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html) (Google Testing Blog)。
+
 ## Don't test the framework
 
 コードが言語やシェルの動きに頼っていて、書き換えると黙って壊れるものは、言語の保証ではなくコードの振る舞いとして守る。

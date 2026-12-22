@@ -11,6 +11,12 @@ SKILL.md の「テストしやすい書き方」のうち、当てはめに迷�
 - 書きやすい: 組み立てた行を標準出力に出す関数と、それをファイルにリダイレクトする呼び出し側に分ける。
   テストは関数の出力だけを見る。
 
+出典:
+
+- [Functional Core, Imperative Shell](https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell) (Gary Bernhardt, Destroy All Software)。
+- Humble Object は Gerard Meszaros, xUnit Test Patterns, Chapter 26。
+  要約は [Humble Object](https://martinfowler.com/bliki/HumbleObject.html) (Martin Fowler)。
+
 ## Controllers
 
 ロジックを切り出した後に残る、処理を順につなぐ部分を指す。
@@ -22,6 +28,8 @@ SKILL.md の「テストしやすい書き方」のうち、当てはめに迷�
 - 失敗の検査は、協力するものを 1 つずつ失敗させる。
   まとめて失敗させると、片方の失敗を無視する変更を入れても、もう片方で止まって通ってしまう。
 - 本物の環境が要って CI で動かせない integration test は、SKILL.md の「CI で実行されないテスト」に従う。
+
+出典: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, Chapter 7。
 
 ## Prefer realism over isolation
 
@@ -35,6 +43,13 @@ SKILL.md の stub の一覧は、本物を使えないときを具体的に挙�
 
 一覧の「外部とのやり取りそのものを検査するときの、やり取りの相手」は、外部のシステムから見えるやり取りだけを mock にするという考え方 (unmanaged dependency だけを mock にする) にあたる。
 
+出典:
+
+- [Software Engineering at Google, Chapter 13: Test Doubles](https://abseil.io/resources/swe-book/html/ch13.html)。
+- Only mock types you own は Steve Freeman, Nat Pryce, Growing Object-Oriented Software, Guided by Tests, Chapter 8。
+  同じ考え方を [Testing on the Toilet: Don't Mock Types You Don't Own](https://testing.googleblog.com/2020/07/testing-on-toilet-dont-mock-types-you.html) (Google Testing Blog) も書いている。
+- unmanaged dependency は [Unit Testing Dependencies: The Complete Guide](https://enterprisecraftsmanship.com/posts/unit-testing-dependencies/) (Vladimir Khorikov)。
+
 ## Prefer state testing over interaction testing
 
 stub の呼び出しの記録を見ると、どの順で呼んだかという実装を確かめることになる。
@@ -44,3 +59,5 @@ stub の呼び出しの記録を見ると、どの順で呼んだかという実
 キャッシュを消してから作り直す順番を守りたいとき、キャッシュを作り直すコマンドの stub がディレクトリを作るようにする。
 テストは処理の後にディレクトリがあることを確かめる。
 削除と作り直しの順番を入れ替えると、作り直したディレクトリが消えてテストが落ちる。
+
+出典: [Software Engineering at Google, Chapter 13: Test Doubles](https://abseil.io/resources/swe-book/html/ch13.html)。

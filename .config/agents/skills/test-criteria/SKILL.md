@@ -16,7 +16,8 @@ bats でシェルスクリプトをテストするときは [bats.md](references
 
 各項目は「用語: 理由と方針」の形で書く。
 用語がリンクになっている項目は、当てはまるか迷うときと例が要るときにリンク先を読む。
-用語の出典を確かめるときは [sources.md](references/sources.md) を読む。
+規則を当てはめるのに要る内容は skill の中に書いてあるので、「出典:」で始まる行の外部リンクは出典そのものを確かめるときだけ読む。
+出典の行が無い用語は、この skill 独自の規則か、決まった出典の無い一般的な言い方である。
 
 ## 守るもの
 
@@ -24,6 +25,8 @@ bats でシェルスクリプトをテストするときは [bats.md](references
 - 元に戻せない操作: 誤ると取り返せないので、削除のような操作で対象を選ぶ部分を守る。
 - Silent failure: 実行しても気付けないので、壊れてもエラーにならず誤った結果のまま正常に終わる部分を守る。
 - リポジトリの整合性: 誤りがそのファイルを使うときまで表に出ないので、設定ファイルが読めること、スクリプトが参照するファイルがあることを守る。
+
+出典: Domain model and algorithms: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, Chapter 7。
 
 ## テストしないもの
 
@@ -52,6 +55,8 @@ bats でシェルスクリプトをテストするときは [bats.md](references
 - [Regression test](references/keep-or-delete.md#regression-test): 戻っても振る舞いが変わらないなら守るものが無いので、消した設定や値が戻らないことを確かめるテストは、戻ると黙って振る舞いが壊れるときだけ残す。
 - [文字列で読む整合性の検査](references/keep-or-delete.md#文字列で読む整合性の検査): 実行して確かめられないときの次善の策として、ソースや設定ファイルを文字列として読んで確かめてよい。
   書き方に依存するので、決まった書き方だけを読み、読めない書き方に出会ったら黙って飛ばさずに落とす。
+
+出典: Resistance to refactoring: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, [Chapter 4](https://livebook.manning.com/book/unit-testing/chapter-4)。
 
 ## テストしやすい書き方
 
