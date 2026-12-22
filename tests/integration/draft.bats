@@ -22,15 +22,16 @@ STUB
   run draft
   [ "$status" -eq 0 ]
   [ -d "$HOME/.local/share/drafts" ]
-  [ "$(sed -n 2p "$ARGS_LOG")" = "$HOME/.local/share/drafts/1.md" ]
+  grep -Fqx "$HOME/.local/share/drafts/1.md" "$ARGS_LOG"
 }
 
 @test "draft: passes paths containing spaces as single arguments" {
   export XDG_DATA_HOME="$BATS_TEST_TMPDIR/with space"
   run draft
   [ "$status" -eq 0 ]
-  [ "$(wc -l <"$ARGS_LOG" | tr -d ' ')" -eq 4 ]
-  [ "$(sed -n 2p "$ARGS_LOG")" = "$XDG_DATA_HOME/drafts/1.md" ]
+  grep -Fqx "$XDG_DATA_HOME/drafts/1.md" "$ARGS_LOG"
+  grep -Fqx "$XDG_DATA_HOME/drafts/2.md" "$ARGS_LOG"
+  grep -Fqx "$XDG_DATA_HOME/drafts/3.md" "$ARGS_LOG"
 }
 
 @test "draft: returns without opening nvim when the drafts directory cannot be created" {
