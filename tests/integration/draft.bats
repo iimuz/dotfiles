@@ -13,7 +13,7 @@ printf '%s\n' "\$@" >"$ARGS_LOG"
 STUB
   chmod +x "$stub_bin/nvim"
   PATH="$stub_bin:$PATH"
-  source "$BATS_TEST_DIRNAME/../.config/bash/command.sh"
+  source "$BATS_TEST_DIRNAME/../../.config/bash/command.sh"
 }
 
 @test "draft: falls back to HOME/.local/share when XDG_DATA_HOME is unset" {

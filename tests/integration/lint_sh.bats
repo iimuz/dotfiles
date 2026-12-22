@@ -3,7 +3,7 @@
 # Tests for the file selection of scripts/lint-sh.sh.
 
 setup() {
-  source "$BATS_TEST_DIRNAME/../scripts/lint-sh.sh"
+  source "$BATS_TEST_DIRNAME/../../scripts/lint-sh.sh"
   cd "$BATS_TEST_TMPDIR" || return
   git init -q
 }

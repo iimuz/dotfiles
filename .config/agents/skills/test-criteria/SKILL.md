@@ -58,6 +58,36 @@ bats でシェルスクリプトをテストするときは [bats.md](references
 
 出典: Resistance to refactoring: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, [Chapter 4](https://livebook.manning.com/book/unit-testing/chapter-4)。
 
+## テストの区分
+
+テストは、検査するコードの範囲 (test scope) と、使う資源の大きさ (test size) の 2 つの軸で分ける。
+2 つは別の軸で、範囲の広いテストを小さい size で書くこともできる。
+unit test と integration test の境目と、scope と size の組み合わせに迷うときは [test-levels.md](references/test-levels.md) を読む。
+
+### Test scope
+
+区分ごとに書く数の目安と置き場所が変わるので、各テストを検査するコードの範囲で次のどれか 1 つに分ける。
+区分は検査するコードで決め、テスト対象から呼ばれて実行されるコードでは決めない。
+リポジトリが区分ごとの置き場所を決めているときは、それに従って置く。
+
+- Unit test: 速く、落ちたときに原因を絞り込みやすいので、1 つの関数やクラスのロジックを確かめ、テストの大半をこの区分にする。
+- Integration test: つなぎ方の誤りは unit test では拾えないので、少数の部品どうしか、部品と外部の状態 (実行環境の設定、リポジトリ、データベース) のやり取りを確かめる。
+- End-to-end test: 遅く不安定になりやすいので、システム全体を利用者と同じ入口から確かめるテストは少数に絞る。
+- 整合性の検査: 実行せずに確かめるので、「リポジトリの整合性」を守るテストはほかの区分と分け、検査と対にする「起きること」のテストも同じ区分に置く。
+
+出典: Test scope、Unit test、Integration test、End-to-end test: [Software Engineering at Google, Chapter 11: Testing Overview](https://abseil.io/resources/swe-book/html/ch11.html)。
+
+### Test size
+
+size が大きいほど遅く、結果が揺れやすくなるので、どの区分でも次のうちできるだけ小さい size で書く。
+小さくするために、遅いものと状態で結果が変わるものは Prefer realism over isolation に従って stub にする。
+
+- Small: テストとテスト対象が 1 つのプロセスで動き、ディスクとネットワークの I/O、待ち、外部のプログラムを使わない。
+- Medium: 1 台のマシンの中で、複数のプロセス、ディスク、localhost へのネットワークを使う。
+- Large: 複数のマシンやネットワークの先を使う。
+
+出典: [Software Engineering at Google, Chapter 11: Testing Overview](https://abseil.io/resources/swe-book/html/ch11.html)。
+
 ## テストしやすい書き方
 
 テストを書きにくいときは、テストを工夫する前にコードの書き方を変える。

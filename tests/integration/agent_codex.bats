@@ -2,9 +2,9 @@
 
 # Tests for the agent-codex function in .config/codex/codex.sh and its launcher (.config/codex/agent-codex.sh).
 
-CODEX_SH="$BATS_TEST_DIRNAME/../.config/codex/codex.sh"
-LAUNCHER="$BATS_TEST_DIRNAME/../.config/codex/agent-codex.sh"
-AGENTS_SRC="$BATS_TEST_DIRNAME/../.config/agents"
+CODEX_SH="$BATS_TEST_DIRNAME/../../.config/codex/codex.sh"
+LAUNCHER="$BATS_TEST_DIRNAME/../../.config/codex/agent-codex.sh"
+AGENTS_SRC="$BATS_TEST_DIRNAME/../../.config/agents"
 
 setup() {
   HOME="$BATS_TEST_TMPDIR/home"
@@ -40,29 +40,6 @@ assert_codex_not_started() {
   run agent-codex -C "$WORK" hello
   [ "$status" -ne 0 ]
   [[ "$output" != *"inside="* ]]
-}
-
-@test "target dir: defaults to the given directory" {
-  run _agent_codex_target_dir base --model x "do it"
-  [ "$output" = base ]
-}
-
-@test "target dir: reads every form of -C and --cd" {
-  run _agent_codex_target_dir base -C "a dir" hello
-  [ "$output" = "a dir" ]
-  run _agent_codex_target_dir base -C"a dir" hello
-  [ "$output" = "a dir" ]
-  run _agent_codex_target_dir base -C="a dir" hello
-  [ "$output" = "a dir" ]
-  run _agent_codex_target_dir base --cd "a dir" hello
-  [ "$output" = "a dir" ]
-  run _agent_codex_target_dir base --cd="a dir" hello
-  [ "$output" = "a dir" ]
-}
-
-@test "target dir: ignores -C and --cd after --" {
-  run _agent_codex_target_dir base -C chosen -- --cd=ignored -C ignored
-  [ "$output" = chosen ]
 }
 
 # bats はテストごとに別のプロセスで動くので、run を使わずに直接呼び、呼び出し元のシェルに残る値をそのまま見る。

@@ -44,7 +44,9 @@ Languages: Bash, Zsh, Lua, Python (statusline.py, gh-ops scripts, tests), TOML. 
 - `docs/`: Design documents and ADRs
 - `lib/`: Shared shell libraries sourced by setup scripts (e.g. `setup-common.sh`)
 - `scripts/`: Scripts that `mise.toml` tasks run when the logic needs its own tests (e.g. `lint-sh.sh`)
-- `tests/`: Test suites, run via `mise run test`
+- `tests/`: Test suites, run via `mise run test`, in one subdirectory per level that the test-criteria skill defines: `unit/`, `integration/`, `integrity/`
+  - Tests of one target at two levels go in files of the same name under each directory, except Python files: pytest imports test modules by base name, so those names stay unique across directories
+  - There is no end-to-end directory: the setup scripts need brew and other tools that CI cannot run
 - `lefthook.yml`: Git hook definitions (see the file for the pre-commit and post-checkout jobs)
 - `setup_*.sh` / `update_*.sh` / `cleanup_*.sh`: Platform-specific environment setup, update, and cleanup scripts at root
 
