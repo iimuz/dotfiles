@@ -20,3 +20,4 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+empty_parameter_set_mark = "fail_at_collect"

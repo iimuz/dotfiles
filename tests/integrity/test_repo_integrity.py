@@ -23,82 +23,82 @@ def _git_ls_files(*patterns: str) -> list[str]:
         capture_output=True,
         text=True,
         cwd=_REPO_ROOT,
-        # git が失敗して空の一覧を返すと、パラメータ化したテストが黙って skip される
         check=True,
     )
     return [line for line in result.stdout.splitlines() if line]
 
 
-_SCRIPT_RE = re.compile(r"""\$SCRIPT_DIR/([a-zA-Z0-9_./-]+)""")
-_CONFIG_RE = re.compile(r"""\$CONFIG_PATH/([a-zA-Z0-9_./-]+)""")
+_SCRIPT_REF_RE = re.compile(
+    r"""(?:(["'])|(?<!["']))\$\{?SCRIPT_DIR\}?/(?P<path>[a-zA-Z0-9_./-]+)(?(1)\1)(?=[\s;|&)]|$)"""
+)
+_NEAR_SCRIPT_REF_RE = re.compile(r"""SCRIPT_DIR[}"']*/""")
 
 
-def _extract_path_references(script_path: Path) -> list[tuple[str, str]]:
-    """Extract ``$SCRIPT_DIR/...`` and ``$CONFIG_PATH/...`` references.
+def _extract_path_references(script_path: Path) -> list[str]:
+    """Extract the ``$SCRIPT_DIR/...`` and ``${SCRIPT_DIR}/...`` references.
 
-    Returns a list of ``(variable, relative_path)`` tuples where *variable*
-    is ``SCRIPT_DIR`` or ``CONFIG_PATH`` and *relative_path* is the path
-    portion after the slash.
+    Returns the paths after the slash, relative to the repository root.
 
-    Lines that are shell comments (leading ``#`` after whitespace) are
-    skipped.  References whose captured path contains a ``$`` character are
-    also skipped (they reference other shell variables and cannot be resolved
-    statically).
+    Lines that are shell comments (leading ``#`` after whitespace) are skipped.
+    A reference is read only when the shell word ends right after the path
+    (the quote that opened it, if any, then whitespace, ``;``, ``|``, ``&``, ``)``, or end of line).
+    Raises ``ValueError`` for a line with a ``SCRIPT_DIR/`` this function cannot read,
+    such as ``"$SCRIPT_DIR"/x``, ``"$SCRIPT_DIR/dir/$name"``, or ``"$SCRIPT_DIR/dir/"*.toml``,
+    so the check never skips one silently.
     """
-    references: list[tuple[str, str]] = []
+    references: list[str] = []
     for line in script_path.read_text().splitlines():
-        stripped = line.lstrip()
-        if stripped.startswith("#"):
+        if line.lstrip().startswith("#"):
             continue
-        for match in _SCRIPT_RE.finditer(line):
-            path = match.group(1)
-            if "$" in path:
-                continue
-            references.append(("SCRIPT_DIR", path))
-        for match in _CONFIG_RE.finditer(line):
-            path = match.group(1)
-            if "$" in path:
-                continue
-            references.append(("CONFIG_PATH", path))
+        if _NEAR_SCRIPT_REF_RE.search(_SCRIPT_REF_RE.sub("", line)):
+            raise ValueError(
+                f"{script_path.name}: cannot read a SCRIPT_DIR reference: {line.strip()}"
+            )
+        references += [m["path"] for m in _SCRIPT_REF_RE.finditer(line)]
     return references
 
 
-def _resolve_ref(variable: str, relative_path: str) -> Path:
-    """Resolve a ``$SCRIPT_DIR`` or ``$CONFIG_PATH`` reference to an absolute path."""
-    if variable == "SCRIPT_DIR":
-        return _REPO_ROOT / relative_path
-    # CONFIG_PATH is always $SCRIPT_DIR/.config
-    return _REPO_ROOT / ".config" / relative_path
-
-
-def _collect_script_refs() -> list[tuple[str, str, str]]:
-    """Collect all path references across setup/update scripts.
-
-    Returns tuples of ``(script_name, variable, relative_path)``.
-    """
+def _collect_script_refs() -> list[tuple[str, str]]:
+    """Collect all path references across setup/update scripts as ``(script, relative_path)``."""
     scripts = _git_ls_files("setup_*.sh", "update_*.sh")
-    refs: list[tuple[str, str, str]] = []
-    for script in scripts:
-        for variable, rel_path in _extract_path_references(_REPO_ROOT / script):
-            refs.append((script, variable, rel_path))
-    return refs
+    return [
+        (script, rel_path)
+        for script in scripts
+        for rel_path in _extract_path_references(_REPO_ROOT / script)
+    ]
 
 
 _SCRIPT_REFS = _collect_script_refs()
 
 
 @pytest.mark.parametrize(
-    "script, variable, relative_path",
+    "script, relative_path",
     _SCRIPT_REFS,
-    ids=[f"{s}::{v}/{p}" for s, v, p in _SCRIPT_REFS],
+    ids=[f"{s}::{p}" for s, p in _SCRIPT_REFS],
 )
-def test_setup_script_references_exist(script: str, variable: str, relative_path: str) -> None:
-    """Every ``$SCRIPT_DIR/...`` and ``$CONFIG_PATH/...`` reference resolves to an existing path."""
-    resolved = _resolve_ref(variable, relative_path)
-    assert resolved.exists(), (
-        f"{script} references {variable}/{relative_path} "
-        f"which resolves to {resolved} but it does not exist"
+def test_setup_script_references_exist(script: str, relative_path: str) -> None:
+    """Every ``$SCRIPT_DIR/...`` reference resolves to an existing path."""
+    assert (_REPO_ROOT / relative_path).exists(), (
+        f"{script} references SCRIPT_DIR/{relative_path} which does not exist"
     )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'cp "${SCRIPT_DIR}/a" "$SCRIPT_DIR"/b',
+        'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/$name"',
+        'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/""$name"',
+        'cp "${SCRIPT_DIR}/a" "${SCRIPT_DIR}/.config/"*.toml',
+        'cp "${SCRIPT_DIR}/a" "$SCRIPT_DIR/.config;backup" dst',
+        'cp "${SCRIPT_DIR}/a" "$SCRIPT_DIR/.config backup" dst',
+    ],
+)
+def test_extract_path_references_rejects_unreadable_reference(tmp_path: Path, line: str) -> None:
+    script = tmp_path / "setup_x.sh"
+    script.write_text(f"{line}\n")
+    with pytest.raises(ValueError, match=re.escape(line)):
+        _extract_path_references(script)
 
 
 _TOML_FILES = _git_ls_files("*.toml")
