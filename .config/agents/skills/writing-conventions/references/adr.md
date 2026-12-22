@@ -17,6 +17,8 @@ ADR に書くときは、書式の中でそれに当たる節の名前とステ�
 - 置き換え済み: 後の ADR に置き換えられた (supersede された) ステータス
 - 廃止: 置き換えずにやめたステータス
 
+出典: [Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) (Michael Nygard)。
+
 ## ADR にする決定
 
 却下案が再提案されやすいのは、「整理して」と頼まれたエージェントが壊しそうな決定と、過去の障害や失敗から学んだ決定である。

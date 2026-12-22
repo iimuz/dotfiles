@@ -23,12 +23,16 @@ SKILL.md の規則に加えて当てる。
   SKILL.md は 500 行以下にする。
 - 案内の行: 条件 (ファイルの条件かディレクトリ) とパスだけを書く。
 
+出典: SKILL.md の行数は [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) (Anthropic)。
+
 ## 書かないもの
 
 - 強調: 過剰発火の原因になるので、CRITICAL、MUST、全大文字で強調せず、「... のときに使う」と平叙で書く。
 - 自己検証の指示: エージェントは既定で自己検証し、指示を足すと過剰になるので、自己検証、二重確認、再確認の指示を書かない。
   検証の方法と基準 (lint や script の実行手順、独立した検証者に渡す rubric) は残す。
 - 出力を絞る指示: 字義どおりに従われて報告漏れになるので、「保守的に」「重大なものだけ報告する」のような指示を書かない。
+
+出典: 強調を使わず平叙文で書くのは [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) (Anthropic)。
 
 ## エージェントごとの違い
 

@@ -18,7 +18,8 @@ ADR を扱うときは [adr.md](references/adr.md) も読む。
 
 判断の項目は「用語: 理由と方針」の形で書く。
 用語がリンクになっている項目は、当てはまるか迷うときと例が要るときにリンク先を読む。
-用語の出典を確かめるときは [sources.md](references/sources.md) を読む。
+規則を当てはめるのに要る内容は skill の中に書いてあるので、「出典:」で始まる行の外部リンクは出典そのものを確かめるときだけ読む。
+出典の行が無い用語は、この skill 独自の規則か、決まった出典の無い一般的な言い方である。
 
 ## 原則
 
@@ -30,6 +31,11 @@ ADR を扱うときは [adr.md](references/adr.md) も読む。
   後で人もエージェントも参照しない内容は時点の記録であり、PR の説明かコミットメッセージに置く。
   自分たちの外から来る制約は今の状態なので、出典へのリンクとともに書く。
 - Progressive disclosure: 毎回読み込む量が増えると要る内容が埋もれるので、内容はそれが要る場面で読み込まれる場所に置き、毎回読まれる場所は小さく保つ。
+
+出典:
+
+- Timeless documentation: [Timeless documentation](https://developers.google.com/style/timeless-documentation) (Google developer documentation style guide)。
+- Progressive disclosure: [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) (Anthropic)。
 
 ## 置き場所
 
@@ -68,6 +74,9 @@ ADR を扱うときは [adr.md](references/adr.md) も読む。
 - 相対パス: リポジトリを置く場所や表示する場所が変わってもたどれるので、リポジトリ内のファイルへのリンクはリンク元のファイルからの相対パスで書き、先頭スラッシュは使わない。
 - 行番号: 行を足したり消したりすると指す行がずれるので、行番号を書かず、関数名、定数名、lint ルール ID で位置を示す。
 - [読む場面を書く](references/writing.md#読む場面を書く): 素のリンクは起動時に展開されず、読むかどうかはモデルが決めるので、リンク行にはリンク先に何があるかではなく、どういうときに読むかを書く。
+
+出典: 文の終わりで改行する書式: [Semantic Line Breaks](https://sembr.org/)。
+ここでは文の終わりだけで改行し、節の区切りでは改行しない。
 
 ## 日本語の文
 

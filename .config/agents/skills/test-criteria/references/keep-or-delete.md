@@ -16,6 +16,8 @@ SKILL.md の「残すかの判定」のうち、当てはめに迷いやすい�
 
 どの変更を入れても落ちないテストは、何も守っていない。
 
+出典: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, [Chapter 4](https://livebook.manning.com/book/unit-testing/chapter-4)。
+
 ## Don't put logic in tests
 
 テスト対象のコードを呼んで期待値を作ると、壊す変更を入れても両辺が同じに変わって通る。
@@ -23,6 +25,8 @@ SKILL.md の「残すかの判定」のうち、当てはめに迷いやすい�
 
 - 書かない: `expected = build_args(input)` として、`build_args` を使うコードの出力と比べる。
 - 書く: 仕様から決めた引数の並びを、テストにそのまま書いて比べる。
+
+出典: [Testing on the Toilet: Don't Put Logic in Tests](https://testing.googleblog.com/2014/07/testing-on-toilet-dont-put-logic-in.html) (Google Testing Blog)。
 
 ## 起きないことのテスト
 
