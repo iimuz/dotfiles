@@ -1,8 +1,6 @@
-# テストの区分の判断
+# unit test と integration test の境目
 
-SKILL.md の「テストの区分」のうち、判断が分かれやすい場面の基準と例を扱う。
-
-## unit test と integration test の境目
+SKILL.md の「Test scope」のうち、unit test と integration test の境目の基準と例を扱う。
 
 - 外部の状態を stub や仮のものに差し替えても、検査するのがそれとのやり取りなら integration test のままにする。
 - テストが作って引数で渡すファイルは入力であり、外部の状態には当たらない。
@@ -14,11 +12,3 @@ SKILL.md の「テストの区分」のうち、判断が分かれやすい場�
 - unit test: symlink を張る関数に、テストが作ったパスを渡し、symlink が張られたことを確かめる。
 - integration test: 組み立てた行をホームディレクトリの下の設定ファイルに書く関数を、仮のホームディレクトリで動かす。
 - integration test: スクリプトの入口を、呼ぶ外部のコマンドを stub にして実行する。
-
-## scope と size の組み合わせ
-
-scope と size は対応せず、置き場所は scope だけで決める。
-
-- 狭い scope で medium: シェルスクリプトは外部のコマンドとファイルを使わずに書けないので、1 つの関数のロジックを確かめる unit test でも medium になることが多い。
-  medium の中でも遅さと結果の揺れの主な原因 (ネットワーク、待ち、状態を持つプログラム) を避ければ、small に近い速さと安定を保てる。
-- 広い scope で small: 外部とのやり取りを同じプロセスの中の test double に差し替えた integration test は small になる。
