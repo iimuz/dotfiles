@@ -49,11 +49,15 @@ def _shell_code(line: str) -> str:
     return "".join(code)
 
 
+def _is_unchecked_test_chain(command: str) -> bool:
+    return bool(_TEST_CHAIN.match(command)) and not _FAILS_EXPLICITLY.search(command)
+
+
 def _unchecked_test_chains(text: str) -> list[str]:
     return [
         line
         for line in text.splitlines()
-        if _TEST_CHAIN.match(code := _shell_code(line)) and not _FAILS_EXPLICITLY.search(code)
+        if any(_is_unchecked_test_chain(command) for command in _shell_code(line).split(";"))
     ]
 
 
@@ -85,6 +89,7 @@ def test_unchecked_test_chains_are_detected() -> None:
             '  [ "$(grep -cF " # " "$file")" -eq 2 ] && [ -f "$target" ]',
             '  [ "$(echo ")")" = x ] && [ -f "$target" ] || false',
             '  [[ "$output" == *"\\$("* ]] && [ -f "$target" ]',
+            '  [ -f "$cfg" ] && [ -r "$cfg" ]; [ -d "$home" ] || false',
         ]
     )
     assert _unchecked_test_chains(text) == [
@@ -94,4 +99,5 @@ def test_unchecked_test_chains_are_detected() -> None:
         '  [ "$a" = \'x\' ] && [ "$b" = "# y" ]',
         '  [ "$(grep -cF " # " "$file")" -eq 2 ] && [ -f "$target" ]',
         '  [[ "$output" == *"\\$("* ]] && [ -f "$target" ]',
+        '  [ -f "$cfg" ] && [ -r "$cfg" ]; [ -d "$home" ] || false',
     ]
