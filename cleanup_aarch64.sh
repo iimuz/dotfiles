@@ -5,13 +5,7 @@
 # sudo なしで、いつでも手動で実行できる。
 # root が要る掃除 (journal、無効な snap) は update_aarch64.sh にある。
 
-set -eu
-set -o pipefail
-
 STAMP_FILE="$HOME/.local/state/dotfiles/cleanup-aarch64-weekly"
-
-# 呼び出し元のディレクトリに依存せずにツールを動かすため。
-cd "$HOME"
 
 show_free_space() {
   echo "Free space $1:"
@@ -85,6 +79,16 @@ clean_weekly() {
   done
   clean_uv
 }
+
+# テストが source して関数だけを呼べるよう、ここから先は直接実行したときだけ動かす。
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+
+# source した側のシェルにオプションを残さないよう、ガードの後で設定する。
+set -eu
+set -o pipefail
+
+# 呼び出し元のディレクトリに依存せずにツールを動かすため。
+cd "$HOME"
 
 show_free_space before
 clean_every_run
