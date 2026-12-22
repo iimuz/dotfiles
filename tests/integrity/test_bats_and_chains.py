@@ -18,7 +18,8 @@ def _shell_code(line: str) -> str:
     code: list[str] = []
     nesting: list[str] = []
     escaped = False
-    for i, char in enumerate(line):
+    after_dollar = False
+    for char in line:
         context = nesting[-1] if nesting else ""
         was_nested = bool(nesting)
         is_escape = escaped
@@ -29,7 +30,7 @@ def _shell_code(line: str) -> str:
         elif context == "'":
             if char == "'":
                 nesting.pop()
-        elif char == "(" and line[i - 1 : i] == "$":
+        elif char == "(" and after_dollar:
             nesting.append("(")
         elif context == '"':
             if char == '"':
@@ -42,6 +43,7 @@ def _shell_code(line: str) -> str:
             nesting.pop()
         elif not context and char == "#" and (not code or code[-1].isspace()):
             break
+        after_dollar = char == "$" and not is_escape
         on_top_level = not was_nested or not nesting
         code.append(char if on_top_level and not is_escape else "_")
     return "".join(code)
@@ -82,6 +84,7 @@ def test_unchecked_test_chains_are_detected() -> None:
             '  [ "$a" = \'x\' ] && [ "$b" = "# y" ]',
             '  [ "$(grep -cF " # " "$file")" -eq 2 ] && [ -f "$target" ]',
             '  [ "$(echo ")")" = x ] && [ -f "$target" ] || false',
+            '  [[ "$output" == *"\\$("* ]] && [ -f "$target" ]',
         ]
     )
     assert _unchecked_test_chains(text) == [
@@ -90,4 +93,5 @@ def test_unchecked_test_chains_are_detected() -> None:
         "  [ 1 -eq 2 ] && [ 2 -eq 2 ] # TODO: add || false",
         '  [ "$a" = \'x\' ] && [ "$b" = "# y" ]',
         '  [ "$(grep -cF " # " "$file")" -eq 2 ] && [ -f "$target" ]',
+        '  [[ "$output" == *"\\$("* ]] && [ -f "$target" ]',
     ]
