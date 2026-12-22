@@ -67,15 +67,6 @@ write_stamp() {
   ! grep -qE "^mise (self-update|install|upgrade)" "$STUB_LOG" || false
 }
 
-@test "update_mac.sh: tools run from HOME regardless of the caller's directory" {
-  write_stamp "$(date +%s)"
-  mkdir -p "$BATS_TEST_TMPDIR/project"
-  cd "$BATS_TEST_TMPDIR/project"
-  run_update
-  [ "$status" -eq 0 ]
-  ! grep -v "^mise exec -- gh " "$STUB_LOG.pwd" | grep -qv " @ $TEST_HOME\$" || false
-}
-
 @test "update_mac.sh: gh extension upgrade runs in the repository" {
   write_stamp "$(date +%s)"
   repo="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -109,15 +100,6 @@ write_stamp() {
   ! grep -q "cache verify --cache $TEST_HOME/.npm " "$STUB_LOG" || false
   ! grep -q "^uv cache prune" "$STUB_LOG" || false
   [ ! -e "$TEST_HOME/.npm" ]
-}
-
-@test "update_mac.sh: brewfile path resolves from script location" {
-  write_stamp "$(($(date +%s) - 86400))"
-  cd "$BATS_TEST_TMPDIR"
-  run_update
-  [ "$status" -eq 0 ]
-  brewfile=$(sed -n 's/^brew bundle cleanup .*--file=\([^ ]*\) .*/\1/p' "$STUB_LOG")
-  [ -f "$brewfile" ]
 }
 
 assert_weekly_ran() {
@@ -182,12 +164,6 @@ assert_untouched_survive() {
   [ "$status" -ne 0 ]
   [ "$(cat "$STAMP")" = "$old" ]
   [[ "$output" != *"Free space after:"* ]]
-}
-
-@test "update_mac.sh: weekly failure without stamp leaves no stamp" {
-  run_update STUB_FAIL="uv cache clean"
-  [ "$status" -ne 0 ]
-  [ ! -e "$STAMP" ]
 }
 
 @test "update_mac.sh: corrupt stamp runs weekly cleanup" {

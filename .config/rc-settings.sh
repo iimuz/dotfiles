@@ -30,7 +30,6 @@ if [ -n "$ZSH_VERSION" ]; then . "$_DOTFILES_CONFIG_DIR/zsh/zsh-settings.sh"; fi
 . "$_DOTFILES_CONFIG_DIR/aws-vault/aws-vault-settings.sh"
 . "$_DOTFILES_CONFIG_DIR/bitwarden/settings.sh"
 . "$_DOTFILES_CONFIG_DIR/bitwarden/settings-gui.sh"
-. "$_DOTFILES_CONFIG_DIR/claude/claude.sh"
 . "$_DOTFILES_CONFIG_DIR/codex/codex.sh"
 . "$_DOTFILES_CONFIG_DIR/fzf/fzf.bash"
 . "$_DOTFILES_CONFIG_DIR/gnome-keyring/gnome-keyring-settings.sh"

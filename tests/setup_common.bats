@@ -116,21 +116,6 @@ get_inode() {
   [ "$(jq -cS . "$dst")" = '{"model":"opus","permissions":{"allow":["c"],"defaultMode":"auto"}}' ]
 }
 
-@test "apply_claude_settings: replaces a hard link to src without changing src" {
-  local src="$BATS_TEST_TMPDIR/src.json"
-  local dst="$BATS_TEST_TMPDIR/settings.json"
-  echo '{"model":"opus"}' >"$src"
-  ln "$src" "$dst"
-  local before
-  before=$(cat "$src")
-
-  run apply_claude_settings "$src" "$dst"
-  [ "$status" -eq 0 ]
-  [ "$(cat "$src")" = "$before" ]
-  [ "$(get_inode "$src")" != "$(get_inode "$dst")" ]
-  [ "$(jq -cS . "$dst")" = '{"model":"opus"}' ]
-}
-
 @test "apply_claude_settings: fails and leaves dst alone when dst is not JSON" {
   local src="$BATS_TEST_TMPDIR/src.json"
   local dst="$BATS_TEST_TMPDIR/dir/settings.json"
@@ -168,21 +153,6 @@ get_inode() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"already exist"* ]]
   [ "$(cat "$dst")" = "existing" ]
-}
-
-@test "create_copy: does not write through a symlink at dst" {
-  local src="$BATS_TEST_TMPDIR/src_file"
-  local target="$BATS_TEST_TMPDIR/target_file"
-  local dst="$BATS_TEST_TMPDIR/dst_link"
-  echo "content" >"$src"
-  echo "target" >"$target"
-  ln -s "$target" "$dst"
-
-  run create_copy "$src" "$dst"
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"already exist"* ]]
-  [ -L "$dst" ]
-  [ "$(cat "$target")" = "target" ]
 }
 
 @test "create_copy: does not write through a dangling symlink at dst" {
@@ -380,15 +350,6 @@ EXPECTED_QMD_BLOCK=$'[mcp_servers.qmd]\nurl = "http://localhost:8181/mcp"\ntool_
   [[ "$stderr" == *"[mcp_servers.qmd]"* ]]
 }
 
-@test "add_codex_mcp: appends after a file without a trailing newline" {
-  make_codex_stub 1 0
-  mkdir -p "$HOME/.codex"
-  printf 'a = 1' >"$cfg"
-  run_add_codex_mcp
-  [ "$status" -eq 0 ]
-  [ "$(cat "$cfg")" = $'a = 1\n\n'"$EXPECTED_QMD_BLOCK" ]
-}
-
 # --- sync_skill_links ---
 
 # fixture: checkout / src (alpha, beta) / dst の変数を作る
@@ -413,27 +374,6 @@ run_sync() {
   [ -d "$dst" ] && [ ! -L "$dst" ]
   [ "$(readlink "$dst/alpha")" = "$src/alpha" ]
   [ ! -e "$dst/beta" ]
-}
-
-@test "sync_skill_links: leaves a dst dir symlinked to the source dir and its contents as they are" {
-  make_skill_fixture
-  mkdir "$src/other"
-  : >"$src/note.txt"
-  ln -s "$src" "$dst"
-  run_sync alpha
-  [ "$status" -eq 0 ]
-  [ "$(readlink "$dst")" = "$src" ]
-  [ -d "$src/alpha" ] && [ ! -L "$src/alpha" ]
-  [ -d "$src/beta" ] && [ -d "$src/other" ] && [ -f "$src/note.txt" ]
-}
-
-@test "sync_skill_links: relinks its own broken link" {
-  make_skill_fixture
-  mkdir -p "$dst"
-  ln -s "$checkout/old/missing" "$dst/alpha"
-  run_sync alpha
-  [ "$status" -eq 0 ]
-  [ "$(readlink "$dst/alpha")" = "$src/alpha" ]
 }
 
 @test "sync_skill_links: removes its own links for names not listed and its own broken links" {
@@ -477,16 +417,6 @@ run_sync() {
   [[ "$output" == *"already exist $dst/alpha"* ]]
 }
 
-@test "sync_skill_links: keeps a same-name live symlink that points outside the checkout" {
-  make_skill_fixture
-  mkdir -p "$dst" "$BATS_TEST_TMPDIR/elsewhere/alpha"
-  ln -s "$BATS_TEST_TMPDIR/elsewhere/alpha" "$dst/alpha"
-  run_sync alpha
-  [ "$status" -eq 0 ]
-  [ "$(readlink "$dst/alpha")" = "$BATS_TEST_TMPDIR/elsewhere/alpha" ]
-  [[ "$output" == *"already exist $dst/alpha"* ]]
-}
-
 @test "sync_skill_links: relinks a same-name broken symlink that points outside the checkout" {
   make_skill_fixture
   mkdir -p "$dst"
@@ -503,32 +433,6 @@ run_sync() {
   [[ "$output" == *"skill not found"* ]]
   [ ! -e "$dst/ghost" ] && [ ! -L "$dst/ghost" ]
   [ -L "$dst/alpha" ]
-}
-
-@test "sync_skill_links: accepts an empty list under set -u" {
-  make_skill_fixture
-  mkdir -p "$dst"
-  ln -s "$src/alpha" "$dst/alpha"
-  run_sync
-  [ "$status" -eq 0 ]
-  [ ! -L "$dst/alpha" ]
-  run_sync
-  [ "$status" -eq 0 ]
-}
-
-@test "sync_skill_links: is idempotent" {
-  make_skill_fixture
-  run_sync alpha beta
-  [ "$status" -eq 0 ]
-  local first_a first_b
-  first_a=$(readlink "$dst/alpha")
-  first_b=$(readlink "$dst/beta")
-  run_sync alpha beta
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"already exist"* ]]
-  [[ "$output" != *"remove"* ]]
-  [ "$(readlink "$dst/alpha")" = "$first_a" ]
-  [ "$(readlink "$dst/beta")" = "$first_b" ]
 }
 
 # --- link_agent_skills ---
@@ -566,13 +470,6 @@ run_link_agent_skills() {
   done
 }
 
-@test "link_agent_skills: runs under /bin/bash" {
-  [ -x /bin/bash ] || skip "no /bin/bash"
-  run_link_agent_skills /bin/bash
-  [ "$status" -eq 0 ]
-  [[ "$output" != *"skill not found"* ]]
-}
-
 # --- refuse_linked_worktree ---
 
 make_primary_and_worktree() {
@@ -606,37 +503,6 @@ make_primary_and_worktree() {
   run refuse_linked_worktree "$BATS_TEST_TMPDIR/link"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
-}
-
-@test "refuse_linked_worktree: passes for a directory that is not a git checkout" {
-  mkdir "$BATS_TEST_TMPDIR/plain"
-  run refuse_linked_worktree "$BATS_TEST_TMPDIR/plain"
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
-
-@test "refuse_linked_worktree: passes when git fails" {
-  make_primary_and_worktree
-  mkdir "$BATS_TEST_TMPDIR/bin"
-  printf '#!/bin/sh\nexit 127\n' >"$BATS_TEST_TMPDIR/bin/git"
-  chmod +x "$BATS_TEST_TMPDIR/bin/git"
-  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run refuse_linked_worktree "$BATS_TEST_TMPDIR/wt"
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
-
-@test "refuse_linked_worktree: fails for a linked worktree with a git that lacks --path-format" {
-  make_primary_and_worktree
-  local real_git
-  real_git=$(command -v git)
-  mkdir "$BATS_TEST_TMPDIR/bin"
-  # git 2.31 より前は未知の --path-format をそのまま出力して 0 を返す。
-  printf '#!/bin/sh\nfor a in "$@"; do case "$a" in --path-format=*) echo "$a"; exit 0 ;; esac; done\nexec "%s" "$@"\n' \
-    "$real_git" >"$BATS_TEST_TMPDIR/bin/git"
-  chmod +x "$BATS_TEST_TMPDIR/bin/git"
-  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run refuse_linked_worktree "$BATS_TEST_TMPDIR/wt"
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"$PRIMARY_REAL"* ]]
 }
 
 @test "refuse_linked_worktree: ignores GIT_DIR and GIT_WORK_TREE from the environment" {

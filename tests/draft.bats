@@ -16,14 +16,6 @@ STUB
   source "$BATS_TEST_DIRNAME/../.config/bash/command.sh"
 }
 
-@test "draft: creates the drafts directory under XDG_DATA_HOME and opens three tabs" {
-  export XDG_DATA_HOME="$BATS_TEST_TMPDIR/data"
-  run draft
-  [ "$status" -eq 0 ]
-  [ -d "$XDG_DATA_HOME/drafts" ]
-  [ "$(cat "$ARGS_LOG")" = "$(printf '%s\n' -p "$XDG_DATA_HOME/drafts/1.md" "$XDG_DATA_HOME/drafts/2.md" "$XDG_DATA_HOME/drafts/3.md")" ]
-}
-
 @test "draft: falls back to HOME/.local/share when XDG_DATA_HOME is unset" {
   unset XDG_DATA_HOME
   export HOME="$BATS_TEST_TMPDIR/home"

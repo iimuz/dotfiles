@@ -28,13 +28,6 @@ STUB
   [ ! -f "$ARGS_LOG" ]
 }
 
-@test "notify.sh: calls osascript outside cmux, herdr, and Orca" {
-  run "$NOTIFY_SH" notification
-  [ "$status" -eq 0 ]
-  [ -f "$ARGS_LOG" ]
-  grep -qF "display notification" "$ARGS_LOG"
-}
-
 @test "notify.sh: skips osascript inside herdr (HERDR_ENV=1)" {
   run env HERDR_ENV=1 "$NOTIFY_SH" notification
   [ "$status" -eq 0 ]

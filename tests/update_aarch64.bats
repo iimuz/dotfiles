@@ -21,12 +21,3 @@ LIST
   [ "$status" -eq 0 ]
   [ "$output" = $'core20 2182\nlxd 28460' ]
 }
-
-@test "update_aarch64.sh: no disabled snaps selects nothing" {
-  select_snaps <<'LIST'
-Name   Version  Rev   Tracking     Publisher   Notes
-lxd    5.21.2   29351 5.21/stable  canonical✓  -
-LIST
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}

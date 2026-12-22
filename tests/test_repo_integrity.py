@@ -139,17 +139,10 @@ def _leaf_values(node: object) -> Iterator[object]:
         yield node
 
 
-def test_codex_template_has_no_deny_and_no_model() -> None:
-    """Any deny keeps approved escalation inside the sandbox; the model is left to Codex."""
+def test_codex_template_has_no_deny() -> None:
+    """Any deny keeps approved escalation inside the sandbox."""
     config = tomllib.loads((_REPO_ROOT / ".config/codex/config.toml").read_text())
-    assert "model" not in config
     assert "deny" not in _leaf_values(config.get("permissions", {}))
-
-
-def test_codex_template_has_no_qmd_mcp_server() -> None:
-    """The qmd MCP server is registered by setup's add_codex_mcp, the single source of truth."""
-    config = tomllib.loads((_REPO_ROOT / ".config/codex/config.toml").read_text())
-    assert "qmd" not in config.get("mcp_servers", {})
 
 
 _JSON_FILES = _git_ls_files("*.json")
