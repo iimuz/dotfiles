@@ -239,6 +239,14 @@ def cost_from_cache(
     return cost, (now - ts).total_seconds() < ttl_seconds
 
 
+def refresh_due(cache: object, lock_age_seconds: float | None, now: datetime, month: str) -> bool:
+    """Return True when the cost cache is stale and no recent refresh holds the lock."""
+    _, fresh = cost_from_cache(cache, now, COST_TTL_SECONDS, month)
+    if fresh:
+        return False
+    return lock_age_seconds is None or lock_age_seconds >= LOCK_MAX_AGE_SECONDS
+
+
 # --- I/O ------------------------------------------------------------------- #
 
 
@@ -271,15 +279,12 @@ def _current_month() -> str:
 def maybe_spawn_refresh(now: datetime) -> None:
     """Spawn a detached cost refresh when the cache is stale and none is running."""
     cache = read_json_file(COST_CACHE_FILE)
-    _, fresh = cost_from_cache(cache, now, COST_TTL_SECONDS, _current_month())
-    if fresh:
-        return
     try:
-        age = time.time() - COST_LOCK_FILE.stat().st_mtime
-        if age < LOCK_MAX_AGE_SECONDS:
-            return
+        lock_age_seconds = time.time() - COST_LOCK_FILE.stat().st_mtime
     except OSError:
-        pass
+        lock_age_seconds = None
+    if not refresh_due(cache, lock_age_seconds, now, _current_month()):
+        return
     try:
         COST_LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
         COST_LOCK_FILE.touch()
