@@ -13,7 +13,7 @@ LEADER = re.compile(r"(?i)<leader>")
 CONCATENATED_KEY = re.compile(r'\.\.\s*"(?i:<leader>)|"(?i:<leader>)[^"]+"\s*\.\.')
 
 
-def collisions(files: dict[str, str]) -> dict[str, list[str]]:
+def leader_keys(files: dict[str, str]) -> dict[str, set[str]]:
     seen: dict[str, set[str]] = defaultdict(set)
     for name, text in files.items():
         for line in text.splitlines():
@@ -23,8 +23,12 @@ def collisions(files: dict[str, str]) -> dict[str, list[str]]:
                 raise ValueError(f"{name}: cannot read a <Leader> mapping: {line.strip()}")
             for rest in KEY.findall(line):
                 seen["<Leader>" + LEADER.sub("<Leader>", rest)].add(name)
+    return seen
+
+
+def collisions(files: dict[str, str]) -> dict[str, list[str]]:
     # 同じファイル内の重複は、モードだけが違う割り当てなので許す
-    return {k: sorted(v) for k, v in seen.items() if len(v) > 1}
+    return {k: sorted(v) for k, v in leader_keys(files).items() if len(v) > 1}
 
 
 def test_collisions_match_leader_in_any_case() -> None:
@@ -61,7 +65,5 @@ def test_leader_keys_are_unique() -> None:
     files = {
         str(path.relative_to(NVIM)): path.read_text() for path in sorted(NVIM.glob("lua/**/*.lua"))
     }
-    assert any(KEY.search(text) for text in files.values()), (
-        f"no <Leader> mappings under {NVIM / 'lua'}"
-    )
+    assert leader_keys(files), f"no <Leader> mappings under {NVIM / 'lua'}"
     assert collisions(files) == {}
