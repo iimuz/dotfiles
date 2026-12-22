@@ -52,7 +52,8 @@ ADR を扱うときは [adr.md](references/adr.md) も読み、リポジトリ�
 ### 守らせる力
 
 指示は読まれなければ守られず、読まれても破られうるので、次のセッションのエージェントに守らせる内容は、置ける場所のうち守らせる力の最も強いものに置く。
-強い順に、lint とテストと hook による強制、要る場面で読み込まれる場所 (該当するコードと設定のコメント、skill、指示ファイル、スコープ条件付きのルール)、設計文書、ADR である。
+強い順に、強制 (lint、テスト、CI、hook、deny ルール)、要る場面で読み込まれる場所 (該当するコードと設定のコメント、skill、指示ファイル、スコープ条件付きのルール)、設計文書、ADR である。
+強制に置くかを決めるときは [enforcement.md](references/enforcement.md) を読む。
 
 ### 先に読む
 
@@ -123,18 +124,33 @@ ADR は決定と却下案を後から書き換えない記録なので、実装�
 
 指示ファイル、スコープ条件付きのルール、skill を書くときに、上の規則に加えて当てる規則を扱う。
 
-- 指示ファイルとスコープ条件付きのルールに何を置くかを決めるときは [agent-instructions.md](references/agent-instructions.md) を読む。
-- skill を作る、直すときは [skill-authoring.md](references/skill-authoring.md) を読む。
-- エージェントごとのファイル名と読み込みの時機を確かめるときは [agent-differences.md](references/agent-differences.md) を読む。
+- 指示ファイル: 毎セッション読み込まれる場所ほど小さく保つので、ルートの指示ファイルには案内の行と、ほかの場所では要る場面に間に合わない行だけを置く。
+  指示ファイルとスコープ条件付きのルールに何を置くかを決めるときは [agent-instructions.md](references/agent-instructions.md) を読む。
+- skill: 起動の条件が取り合わないように、1 つの skill には 1 つの仕事を持たせる。
+  skill を作る、直すときは [skill-authoring.md](references/skill-authoring.md) を読む。
+- エージェントごとの違い: ファイル名、読み込みの時機、公式の仕組み、hook と deny ルールが届く範囲はエージェントとバージョンで変わるので、覚えている前提で書かない。
+  それらを確かめるときは [agent-differences.md](references/agent-differences.md) を読む。
+
+### 規則と skill を足す
+
+公式の仕組みか標準で足りるときは、skill も規則も作らない。
+毎セッション読み込まれる指示ファイルの規則は毎回読む量を増やすので、同じ間違いや前のセッションと同じ訂正が繰り返されてから足す。
+skill が増えると起動の条件が取り合うので、新しい skill は既存の skill のどの目的にも当たらないときだけ作り、当たるときはその skill を直す。
+当てはまらない場面でエージェントが規則を外せるように、残す規則には理由か判断基準を添える。
+
+出典: 足す時機は [Memory](https://code.claude.com/docs/en/memory) (Anthropic) の When to add to CLAUDE.md、毎回読む量は [Best practices for Claude Code](https://code.claude.com/docs/en/best-practices) (Anthropic) の Keep CLAUDE.md short、理由を添えることは [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/) (Anthropic) の Remove unnecessary instructions。
 
 ### エージェント向けの指示に書かないもの
 
-- 強調: 過剰発火の原因になるので、CRITICAL、MUST、全大文字で強調せず、「... のときに使う」と平叙で書く。
-- 自己検証の指示: エージェントは既定で自己検証し、指示を足すと過剰になるので、自己検証、二重確認、再確認の指示を書かない。
+- 強調: 今のモデルは強調した規則を広く当てすぎるので、IMPORTANT、MUST、全大文字で強調せず、「... のときに使う」と平叙で書く。
+  守られない規則は、言い回しを強めずに理由を添えるか、例外の無い規則なら強制に移す。
+- 考え方と自己検証の指示: 推論の深さは effort の設定で決まり、エージェントは既定で自己検証し、指示を足すと過剰になるので、「よく考えて」「徹底的に」や、自己検証、二重確認、再確認の指示を書かない。
   検証の方法と基準 (lint や script の実行手順、独立した検証者に渡す rubric) は残す。
+- 古いモデル向けの回避策: 前のモデルの間違いを防ぐ指示は今のモデルには要らないことが多いので、今のモデルでも同じ間違いが起きるときだけ残す。
 - 出力を絞る指示: 字義どおりに従われて報告漏れになるので、「保守的に」「重大なものだけ報告する」のような指示を書かない。
 
 出典: 強調を使わず平叙文で書くのは [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) (Anthropic)。
+強調、考え方の指示、古いモデル向けの回避策は [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/) (Anthropic) の Remove unnecessary instructions。
 
 ## 既存の文章を直す
 

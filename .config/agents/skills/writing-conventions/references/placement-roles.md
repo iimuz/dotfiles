@@ -21,7 +21,9 @@ SKILL.md の「置き場所と役割」で選ぶ場所と、それぞれに置�
   固まったら SKILL.md の「既存の文章を直す」の整理の手順で中身を移し、ファイルを消す。
 - `docs/tmp/`: 使い捨てのスクリプトと出力、別のリポジトリに渡すための書き出し。
   コミットしない。
-- lint とテスト: 機械が確かめる振る舞いと規則
+- lint とテストと CI: 機械が確かめる振る舞いと規則
+- deny ルール: エージェントにさせない操作。
+  Claude Code の permissions の deny と Codex の rules がこれにあたる。
 - hook: 毎回の実行を保証したい処理。
   git の hook と、エージェントの設定に書く hook (Claude Code の settings.json、Codex の hooks.json) がこれにあたる。
 - コードと設定: 値、フラグ、流れ、構造
