@@ -26,7 +26,7 @@ bats でシェルスクリプトをテストするときは [bats.md](references
 - Silent failure: 実行しても気付けないので、壊れてもエラーにならず誤った結果のまま正常に終わる部分を守る。
 - リポジトリの整合性: 誤りがそのファイルを使うときまで表に出ないので、設定ファイルが読めること、スクリプトが参照するファイルがあることを守る。
 
-出典: Domain model and algorithms: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, Chapter 7。
+出典: Domain model and algorithms: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, [Chapter 7](https://livebook.manning.com/book/unit-testing/chapter-7)。
 
 ## テストしないもの
 

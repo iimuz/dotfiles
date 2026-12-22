@@ -14,7 +14,7 @@ SKILL.md の「テストしやすい書き方」のうち、当てはめに迷�
 出典:
 
 - [Functional Core, Imperative Shell](https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell) (Gary Bernhardt, Destroy All Software)。
-- Humble Object は Gerard Meszaros, xUnit Test Patterns, Chapter 26。
+- Humble Object は Gerard Meszaros, [xUnit Test Patterns](https://www.informit.com/store/xunit-test-patterns-refactoring-test-code-9780131495050), Chapter 26。
   要約は [Humble Object](https://martinfowler.com/bliki/HumbleObject.html) (Martin Fowler)。
 
 ## Controllers
@@ -29,7 +29,7 @@ SKILL.md の「テストしやすい書き方」のうち、当てはめに迷�
   まとめて失敗させると、片方の失敗を無視する変更を入れても、もう片方で止まって通ってしまう。
 - 本物の環境が要って CI で動かせない integration test は、SKILL.md の「CI で実行されないテスト」に従う。
 
-出典: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, Chapter 7。
+出典: Vladimir Khorikov, Unit Testing: Principles, Practices, and Patterns, [Chapter 7](https://livebook.manning.com/book/unit-testing/chapter-7)。
 
 ## Prefer realism over isolation
 
@@ -46,9 +46,9 @@ SKILL.md の stub の一覧は、本物を使えないときを具体的に挙�
 出典:
 
 - [Software Engineering at Google, Chapter 13: Test Doubles](https://abseil.io/resources/swe-book/html/ch13.html)。
-- Only mock types you own は Steve Freeman, Nat Pryce, Growing Object-Oriented Software, Guided by Tests, Chapter 8。
+- Only mock types you own は Steve Freeman, Nat Pryce, [Growing Object-Oriented Software, Guided by Tests](https://www.informit.com/store/growing-object-oriented-software-guided-by-tests-9780321503626), Chapter 8。
   同じ考え方を [Testing on the Toilet: Don't Mock Types You Don't Own](https://testing.googleblog.com/2020/07/testing-on-toilet-dont-mock-types-you.html) (Google Testing Blog) も書いている。
-- unmanaged dependency は [Unit Testing Dependencies: The Complete Guide](https://enterprisecraftsmanship.com/posts/unit-testing-dependencies/) (Vladimir Khorikov)。
+- unmanaged dependency は [When to Mock](https://enterprisecraftsmanship.com/posts/when-to-mock/) (Vladimir Khorikov)。
 
 ## Prefer state testing over interaction testing
 

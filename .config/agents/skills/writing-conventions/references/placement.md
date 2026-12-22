@@ -35,9 +35,9 @@ SKILL.md の「原則」と「置き場所」のうち、リンクにした項�
 実装側の正本には lint のルール、script の定数、CI の workflow がある。
 コードの定数で自然に表せない語彙は、実装側に定義ファイルを置いて lint に読ませ、正本にする。
 
-出典: Andrew Hunt, David Thomas, The Pragmatic Programmer の DRY。
+出典: Andrew Hunt, David Thomas, [The Pragmatic Programmer](https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/) の DRY。
 DRY はコードだけでなく文書を含む知識の重複を対象にする。
-説明は [Orthogonality and the DRY Principle](https://www.artima.com/articles/orthogonality-and-the-dry-principle) (Dave Thomas への interview)。
+説明は [Orthogonality and the DRY Principle](https://www.artima.com/articles/orthogonality-and-the-dry-principle) (Andy Hunt と Dave Thomas への interview)。
 
 ## 参照の向き
 
