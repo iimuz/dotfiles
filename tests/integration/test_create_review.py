@@ -231,8 +231,7 @@ def test_human_checked_leaves_empty_summary_unsigned(monkeypatch):
 @pytest.mark.parametrize(
     "doc",
     [
-        "gh-ops/references/pr-review-rules.md",
-        "gh-ops/references/pr-reply-rules.md",
+        "gh-ops/SKILL.md",
         "gh-pr-review/references/commands.md",
     ],
 )
