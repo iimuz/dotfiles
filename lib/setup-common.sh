@@ -199,9 +199,7 @@ function link_agent_skills() {
   local -r claude_skills=(
     diagram
     gh-ops
-    gh-pr-resolve
     gh-pr-review
-    gh-pr-stack
     git-commit
     js-page-fetch
     spec-interview
@@ -212,7 +210,6 @@ function link_agent_skills() {
   )
   local -r codex_skills=(
     gh-ops
-    gh-pr-stack
     git-commit
     test-criteria
     writing-conventions
