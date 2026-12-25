@@ -205,7 +205,7 @@ function link_agent_skills() {
     git-commit
     js-page-fetch
     spec-interview
-    subagent-first
+    subagent-model
     superpowers-conventions
     test-criteria
     writing-conventions
