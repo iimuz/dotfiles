@@ -5,9 +5,9 @@ shellcheck = "0.12.0"
 "cargo:taplo-cli" = "0.10.0"
 "npm:prettier" = "3.10.2"
 "npm:markdownlint-cli2" = "0.24.2"
-lefthook = "2.3.1"
-python = "3.14.10"
-uv = "0.13.13"
+lefthook = "2.3.2"
+python = "3.14.11"
+uv = "0.13.14"
 codex = "0.177.3"
 
 [env]
