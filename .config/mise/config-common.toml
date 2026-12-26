@@ -10,7 +10,7 @@ codex = "0.177.3"
 cspell = "10.7.0"
 delta = "0.23.0"
 fzf = "0.75.0"
-gh = "2.106.1"
+gh = "2.107.0"
 go = "1.27.4"
 # aqua の登録は go install 形式で mise の aqua backend が扱えないため go backend を使う
 "go:golang.org/x/tools/gopls" = "0.25.0"
@@ -18,7 +18,7 @@ jq = "1.8.2"
 lazygit = "0.67.0"
 lua-language-server = "3.19.2"
 marksman = "2026-02-08"
-node = "24.23.0"
+node = "24.24.0"
 "npm:@aikidosec/safe-chain" = "1.5.30"
 "npm:@playwright/cli" = "0.1.25" # for claude code
 "npm:@tobilu/qmd" = "2.9.0" # 日本語 FTS には 2.5.3 以降が必要
@@ -37,7 +37,7 @@ node = "24.23.0"
 # for claude code。登録済みの MCP は setup で書き換わらないので、版は MCP の定義 (uvx) でなくここで固定する
 "pipx:mcp-proxy-for-aws-cli" = "2.0.1"
 "pipx:pynvim" = "0.6.0" # for neovim
-pnpm = "12.27.0"
+pnpm = "12.29.0"
 prettier = "3.10.2"
 python = "3.14.10"
 ripgrep = "16.0.0"
