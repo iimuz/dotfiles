@@ -1,9 +1,9 @@
 # ~/.config/mise/config.local.toml にリンクする linux だけの設定。config.toml (config-common.toml) より優先される
 [tools]
 aws-vault = "7.2.0"
-gemini-cli = "0.72.0"
+gemini-cli = "0.73.0"
 herdr = "0.9.5"
-neovim = "0.12.7"
+neovim = "0.13.0"
 
 [env]
 # QMD が aarch64 linux 環境で gpu なしのため強制的に cpu 動作とする(不要にビルドが走ったりするため)
