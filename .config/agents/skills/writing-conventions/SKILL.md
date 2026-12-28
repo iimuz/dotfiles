@@ -73,8 +73,24 @@ ADR を扱うときは [adr.md](references/adr.md) も読み、リポジトリ�
 
 ### ADR にする決定
 
-ADR は決定と却下案を後から書き換えない記録なので、実装を書き直しても成り立ち、変わる頻度が低く、却下案が再提案されうる決定だけを ADR にする。
-運用の規則 (書式、手順、命名) は今の仕様として書き、改定は書き換えで済ませる。
+ADR (architecture decision record) は決定と却下案を後から書き換えない記録なので、アーキテクチャの決定のうち、次をすべて満たすものだけを ADR にする。
+
+- 実装を書き直しても成り立つ。
+- 変わる頻度が低い。
+- 却下案が再提案されうる。
+
+アーキテクチャの決定は、次の 2 つを両方満たす決定である。
+
+- 構造、非機能特性、依存、インターフェース、構築の技法 (structure, non-functional characteristics, dependencies, interfaces, construction techniques) のどれかに影響する。
+- 変えにくいと受け止められている (things that people perceive as hard to change)。
+
+変えにくいかは、変えると複数の構成要素にまたがる作り直しか、データや利用者の移行が要るかで判定する。
+規則を書き換えて以後の作業が従えば済む決定は ADR にしない。
+ADR にしない決定は今の仕様としてそれぞれの置き場所に書き、改定は書き換えで済ませる。
+却下案の再提案を防ぎたいときは、その記述 (規則、コードのコメント) に理由を添える。
+判定に迷うときは [adr.md](references/adr.md) の例を読む。
+
+出典: 1 つ目の条件は [Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) (Michael Nygard)、2 つ目の条件は [Who Needs an Architect?](https://martinfowler.com/ieeeSoftware/whoNeedsArchitect.pdf) (Martin Fowler)。
 
 ## 書き方
 
