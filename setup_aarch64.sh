@@ -113,6 +113,7 @@ if ! type docker >/dev/null 2>&1; then
   curl -fsSL https://get.docker.com | sudo sh
   sudo usermod -aG docker "$(whoami)"
 fi
+if type docker >/dev/null 2>&1; then install_docker_metadata_block "$SCRIPT_DIR"; fi
 # === gh
 if type gh >/dev/null 2>&1; then
   gh extension install github/gh-stack
