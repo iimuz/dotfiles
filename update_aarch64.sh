@@ -15,6 +15,7 @@ set -eu
 set -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+. "$SCRIPT_DIR/lib/setup-common.sh"
 
 # mise は今のディレクトリの mise.toml からツールを解決する。
 # 呼び出し元に未インストールのバージョンを固定したものや未信頼のものがあると、更新が止まるため。
@@ -58,6 +59,9 @@ if type claude >/dev/null 2>&1 && type playwright-cli >/dev/null 2>&1; then
   playwright-cli install --skills --global
   playwright-cli install-browser chromium --with-deps
 fi
+
+# 失敗するとここで止まるので、ツールの更新の後に置く。
+if type docker >/dev/null 2>&1; then install_docker_metadata_block "$SCRIPT_DIR"; fi
 
 # root が要る掃除は更新の後に置く。snapd の自動更新と重なって snap remove が失敗しても、ツールの更新を止めないため。
 sudo journalctl --vacuum-size=500M

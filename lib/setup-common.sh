@@ -258,3 +258,24 @@ function setup_safe_chain() {
   if has_safe_chain_init "$HOME/.zshrc"; then return 0; fi
   mise -C "$HOME" exec -- safe-chain setup --include-python
 }
+
+# コンテナから metadata service への通信を拒否する script と systemd unit を入れて、すぐに適用する。
+# Usage: install_docker_metadata_block <checkout_dir>
+# root で動くので、一般ユーザーが書き換えられる checkout への symlink にはせず root 所有でコピーする。
+function install_docker_metadata_block() {
+  local -r src_dir="$1/.config/docker"
+  local driver
+
+  sudo install -o root -g root -m 755 "$src_dir/block-metadata.sh" /usr/local/sbin/docker-block-metadata
+  sudo install -o root -g root -m 644 "$src_dir/docker-block-metadata.service" /etc/systemd/system/docker-block-metadata.service
+  sudo systemctl daemon-reload
+  sudo systemctl enable docker-block-metadata.service
+  sudo systemctl start docker-block-metadata.service
+
+  # Docker の nftables backend は DOCKER-USER を使わず、エラーも出さずに遮断が外れる。
+  # docker グループへの追加は次のログインまで効かないので sudo で聞く。
+  driver=$(sudo docker info -f '{{.FirewallBackend.Driver}}') || driver=unknown
+  if [[ $driver != iptables* ]]; then
+    echo "WARNING: Docker firewall backend is '$driver', not iptables; containers may reach the metadata service" >&2
+  fi
+}

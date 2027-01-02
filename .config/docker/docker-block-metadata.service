@@ -1,0 +1,14 @@
+[Unit]
+Description=Block the cloud instance metadata service from Docker containers
+# netfilter-persistent は設定によって、保存済みのルールを復元するときに filter テーブルを消す。
+After=netfilter-persistent.service
+# dockerd は起動の途中で再起動ポリシーの付いたコンテナを動かすので、その前にルールを入れる。
+Before=docker.service
+
+# RemainAfterExit を付けると active のまま残り、Docker を起動し直してもルールを入れ直さない。
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/docker-block-metadata
+
+[Install]
+WantedBy=docker.service
