@@ -50,3 +50,19 @@ run_link_agent_skills() {
   done
   [ "$count" -ge 3 ]
 }
+
+# --- install_docker_metadata_block ---
+
+@test "install_docker_metadata_block: installs the script at the path the unit runs" {
+  local -r repo="$BATS_TEST_DIRNAME/../.." root="$BATS_TEST_TMPDIR/root"
+  local command
+  source "$repo/lib/setup-common.sh"
+  sudo() {
+    [ "$1" = install ] || return 0
+    install -D "${@: -2:1}" "$root${*: -1}"
+  }
+  install_docker_metadata_block "$repo"
+  command=$(sed -n 's/^ExecStart=//p' "$root"/etc/systemd/system/*.service)
+  [ -n "$command" ]
+  [ -f "$root$command" ]
+}

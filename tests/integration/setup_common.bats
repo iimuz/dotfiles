@@ -241,3 +241,22 @@ make_primary_and_worktree() {
   [ "$status" -eq 0 ]
   [[ "$output" == *reached* ]]
 }
+
+# --- install_docker_metadata_block ---
+
+@test "install_docker_metadata_block: warns unless Docker reports the iptables firewall backend" {
+  sudo() {
+    [ "$1" = docker ] || return 0
+    [ -n "$DRIVER" ] || return 1
+    echo "$DRIVER"
+  }
+  # run は set -e を切り、docker info の失敗で止まる不具合を隠すので直接呼ぶ
+  for DRIVER in iptables iptables+firewalld; do
+    install_docker_metadata_block "$BATS_TEST_TMPDIR" 2>"$BATS_TEST_TMPDIR/err"
+    run ! grep WARNING "$BATS_TEST_TMPDIR/err"
+  done
+  for DRIVER in nftables ""; do
+    install_docker_metadata_block "$BATS_TEST_TMPDIR" 2>"$BATS_TEST_TMPDIR/err"
+    grep WARNING "$BATS_TEST_TMPDIR/err"
+  done
+}

@@ -275,23 +275,3 @@ run_sync() {
     [ "$status" -ne 0 ]
   done
 }
-
-# --- install_docker_metadata_block ---
-
-@test "install_docker_metadata_block: warns unless Docker reports the iptables firewall backend" {
-  sudo() {
-    [ "$1" = docker ] || return 0
-    [ -n "$DRIVER" ] || return 1
-    echo "$DRIVER"
-  }
-  for DRIVER in iptables iptables+firewalld; do
-    run install_docker_metadata_block "$BATS_TEST_TMPDIR"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-  done
-  # run は set -e を切り、docker info の失敗で止まる不具合を隠すので直接呼ぶ
-  for DRIVER in nftables ""; do
-    install_docker_metadata_block "$BATS_TEST_TMPDIR" 2>"$BATS_TEST_TMPDIR/err"
-    grep -q WARNING "$BATS_TEST_TMPDIR/err"
-  done
-}
